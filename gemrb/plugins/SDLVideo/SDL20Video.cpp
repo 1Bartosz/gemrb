@@ -153,7 +153,16 @@ int SDL20VideoDriver::CreateSDLDisplay(const char* title, bool vsync)
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
 #endif
 
-	window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, screenSize.w, screenSize.h, winFlags);
+	// IWD5E: show scaled buffers in their full size if the desktop has room for it
+	Size windowSize = screenSize;
+#if !USE_OPENGL_BACKEND
+	SDL_Rect usable;
+	const Size scaledSize(screenSize.w * core->config.RenderScale, screenSize.h * core->config.RenderScale);
+	if (SDL_GetDisplayUsableBounds(0, &usable) == 0 && scaledSize.w <= usable.w && scaledSize.h <= usable.h) {
+		windowSize = scaledSize;
+	}
+#endif
+	window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, windowSize.w, windowSize.h, winFlags);
 	if (window == NULL) {
 		Log(ERROR, "SDL 2 Driver", "couldn't create window: {}", SDL_GetError());
 		return GEM_ERROR;
@@ -298,12 +307,19 @@ VideoBuffer* SDL20VideoDriver::NewVideoBuffer(const Region& r, BufferFormat fmt)
 	if (format == SDL_PIXELFORMAT_UNKNOWN)
 		return nullptr;
 
-	SDL_Texture* tex = SDL_CreateTexture(renderer, format, SDL_TEXTUREACCESS_TARGET, r.w, r.h);
+	// IWD5E: only buffers we draw to are scaled, movie frames are copied in their own size
+	int scale = 1;
+#if !USE_OPENGL_BACKEND
+	if (fmt == BufferFormat::DISPLAY || fmt == BufferFormat::DISPLAY_ALPHA) {
+		scale = core->config.RenderScale;
+	}
+#endif
+	SDL_Texture* tex = SDL_CreateTexture(renderer, format, SDL_TEXTUREACCESS_TARGET, r.w * scale, r.h * scale);
 	if (tex == nullptr) {
 		Log(ERROR, "SDL 2", "{}", SDL_GetError());
 		return nullptr;
 	}
-	return new SDLTextureVideoBuffer(r.origin, tex, fmt, renderer);
+	return new SDLTextureVideoBuffer(r.origin, tex, fmt, renderer, scale);
 }
 
 void SDL20VideoDriver::SwapBuffers(VideoBuffers& buffers)
@@ -361,10 +377,8 @@ int SDL20VideoDriver::UpdateRenderTarget(const Color* color, BlitFlags flags)
 {
 	// TODO: add support for BlitFlags::HALFTRANS, BlitFlags::COLOR_MOD, and others (no use for them ATM)
 
-	SDL_Texture* target = CurrentRenderBuffer();
-
-	assert(target);
-	int ret = SDL_SetRenderTarget(renderer, target);
+	assert(drawingBuffer);
+	int ret = static_cast<SDLTextureVideoBuffer*>(drawingBuffer)->BindAsTarget(); // IWD5E: scaled buffers
 	if (ret != 0) {
 		Log(ERROR, "SDLVideo", "{}", SDL_GetError());
 		return ret;
@@ -429,6 +443,7 @@ void SDL20VideoDriver::BlitSpriteNativeClipped(SDL_Texture* texSprite, const Reg
 		SDL_Rect stencilRect = drect;
 		stencilRect.x -= stencilBuffer->Origin().x;
 		stencilRect.y -= stencilBuffer->Origin().y;
+		stencilRect = std::static_pointer_cast<SDLTextureVideoBuffer>(stencilBuffer)->TextureRect(stencilRect); // IWD5E: scaled buffers
 		SDL_RenderCopy(renderer, stencilTex, &stencilRect, &drect);
 
 		if (flags & (BlitFlags::ALPHA_MOD | BlitFlags::HALFTRANS)) {
@@ -442,9 +457,11 @@ void SDL20VideoDriver::BlitSpriteNativeClipped(SDL_Texture* texSprite, const Reg
 			}
 			SDL_SetTextureAlphaMod(ScratchBuffer(), alpha);
 		}
-		SDL_SetRenderTarget(renderer, CurrentRenderBuffer());
+		// IWD5E: scaled buffers
+		static_cast<SDLTextureVideoBuffer*>(drawingBuffer)->BindAsTarget();
+		const SDL_Rect scratchRect = std::static_pointer_cast<SDLTextureVideoBuffer>(scratchBuffer)->TextureRect(drect);
 		SetTextureBlendMode(ScratchBuffer(), flags);
-		ret = SDL_RenderCopy(renderer, ScratchBuffer(), &drect, &drect);
+		ret = SDL_RenderCopy(renderer, ScratchBuffer(), &scratchRect, &drect);
 	} else {
 		UpdateRenderTarget();
 		ret = RenderCopyShaded(texSprite, &srect, &drect, flags, tint);
@@ -458,19 +475,23 @@ void SDL20VideoDriver::BlitSpriteNativeClipped(SDL_Texture* texSprite, const Reg
 
 void SDL20VideoDriver::BlitVideoBuffer(const VideoBufferPtr& buf, const Point& p, BlitFlags flags, Color tint)
 {
-	auto tex = static_cast<SDLTextureVideoBuffer&>(*buf).GetTexture();
+	const auto& texBuf = static_cast<SDLTextureVideoBuffer&>(*buf);
+	auto tex = texBuf.GetTexture();
 	const Region& r = buf->Rect();
 	Point origin = r.origin + p;
 
-	const Region& srect = { 0, 0, r.w, r.h };
+	const Region& srect = { 0, 0, r.w * texBuf.Scale(), r.h * texBuf.Scale() }; // IWD5E: scaled buffers
 	const Region& drect = { origin, r.size };
 	BlitSpriteNativeClipped(tex, srect, drect, flags, reinterpret_cast<const SDL_Color*>(&tint));
 }
 
 void SDL20VideoDriver::BlitVideoBufferFully(const VideoBufferPtr& buf, BlitFlags flags, Color tint)
 {
-	auto tex = static_cast<SDLTextureVideoBuffer&>(*buf).GetTexture();
-	BlitSpriteNativeClipped(tex, buf->Rect(), drawingBuffer->Rect(), flags, reinterpret_cast<const SDL_Color*>(&tint));
+	const auto& texBuf = static_cast<SDLTextureVideoBuffer&>(*buf);
+	auto tex = texBuf.GetTexture();
+	const Region& r = buf->Rect();
+	const int s = texBuf.Scale(); // IWD5E: scaled buffers
+	BlitSpriteNativeClipped(tex, Region(r.x * s, r.y * s, r.w * s, r.h * s), drawingBuffer->Rect(), flags, reinterpret_cast<const SDL_Color*>(&tint));
 }
 
 int SDL20VideoDriver::RenderCopyShaded(SDL_Texture* texture, const SDL_Rect* srcrect,
@@ -756,9 +777,21 @@ Holder<Sprite2D> SDL20VideoDriver::GetScreenshot(Region r, const VideoBufferPtr&
 	SDLTextureSprite2D* screenshot = new SDLTextureSprite2D(Region(0, 0, Width, Height), fmt);
 
 	SDL_Texture* target = SDL_GetRenderTarget(renderer);
+	SDL_Texture* downscaled = nullptr; // IWD5E: scaled buffers are read back in game pixels
 	if (buf) {
-		auto texture = static_cast<SDLTextureVideoBuffer*>(buf.get())->GetTexture();
-		SDL_SetRenderTarget(renderer, texture);
+		const auto* texBuf = static_cast<SDLTextureVideoBuffer*>(buf.get());
+		auto texture = texBuf->GetTexture();
+		if (texBuf->Scale() != 1) {
+			const Size& size = buf->Size();
+			downscaled = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, size.w, size.h);
+		}
+		if (downscaled) {
+			SDL_SetRenderTarget(renderer, downscaled);
+			SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+			SDL_RenderCopy(renderer, texture, nullptr, nullptr);
+		} else {
+			SDL_SetRenderTarget(renderer, texture);
+		}
 	} else {
 		SDL_SetRenderTarget(renderer, nullptr);
 	}
@@ -767,6 +800,9 @@ Holder<Sprite2D> SDL20VideoDriver::GetScreenshot(Region r, const VideoBufferPtr&
 	SDL_RenderReadPixels(renderer, &rect, SDL_PIXELFORMAT_BGR24, surface->pixels, surface->pitch);
 
 	SDL_SetRenderTarget(renderer, target);
+	if (downscaled) {
+		SDL_DestroyTexture(downscaled);
+	}
 
 	return Holder<Sprite2D>(screenshot);
 }

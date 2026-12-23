@@ -97,6 +97,7 @@ struct CoreSettings {
 	int Width = 640;
 	int Height = 480;
 	int Bpp = 32;
+	int RenderScale = 1; // IWD5E: device pixels per game pixel in display buffers, 1 = upstream behaviour
 	bool DrawFPS = false;
 	int CapFPS = 0;
 	bool FullScreen = false;

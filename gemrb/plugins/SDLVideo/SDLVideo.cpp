@@ -392,8 +392,10 @@ void SDLVideoDriver::BlitSprite(const Holder<Sprite2D>& spr, const Region& src, 
 void SDLVideoDriver::BlitGameSprite(const Holder<Sprite2D>& spr, const Point& p,
 				    BlitFlags flags, Color tint)
 {
-	Region srect(Point(0, 0), spr->Frame.size);
-	Region drect = Region(p - spr->Frame.origin, spr->Frame.size);
+	// IWD5E: the sprite covers its size in game pixels, BlitSpriteClipped converts src to texture pixels
+	const Size size(spr->Frame.w / spr->pixelScale, spr->Frame.h / spr->pixelScale);
+	Region srect(Point(0, 0), size);
+	Region drect = Region(p - spr->Frame.origin, size);
 	BlitSpriteClipped(spr, std::move(srect), drect, flags, &tint);
 }
 
@@ -458,6 +460,11 @@ void SDLVideoDriver::BlitSpriteClipped(const Holder<Sprite2D>& spr, Region src, 
 #if SDL_VERSION_ATLEAST(1, 3, 0)
 	dclipped = dst;
 	src = originalSrc;
+	// IWD5E: HD textures
+	src.x *= spr->pixelScale;
+	src.y *= spr->pixelScale;
+	src.w *= spr->pixelScale;
+	src.h *= spr->pixelScale;
 #endif
 
 	if (spr->renderFlags & BlitFlags::MIRRORX) {

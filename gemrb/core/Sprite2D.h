@@ -100,6 +100,8 @@ protected:
 public:
 	Region Frame;
 	BlitFlags renderFlags = BlitFlags::NONE;
+	// IWD5E: pixels per game pixel; Frame stays in pixels, only BlitGameSprite supports values over 1
+	int pixelScale = 1;
 
 	Sprite2D(const Region&, void* pixels, const PixelFormat& fmt, uint16_t pitch) noexcept;
 	Sprite2D(const Region&, void* pixels, const PixelFormat& fmt) noexcept;

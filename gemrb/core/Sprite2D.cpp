@@ -64,6 +64,7 @@ Sprite2D::Sprite2D(const Sprite2D& obj) noexcept
 	: Sprite2D(obj.Frame, obj.pixels, obj.format, obj.pitch)
 {
 	renderFlags = obj.renderFlags;
+	pixelScale = obj.pixelScale; // IWD5E: HD textures
 	freePixels = false;
 }
 
@@ -71,6 +72,7 @@ Sprite2D::Sprite2D(Sprite2D&& obj) noexcept
 	: Sprite2D(obj.Frame, obj.pixels, obj.format, obj.pitch)
 {
 	renderFlags = obj.renderFlags;
+	pixelScale = obj.pixelScale; // IWD5E: HD textures
 }
 
 Sprite2D::~Sprite2D() noexcept

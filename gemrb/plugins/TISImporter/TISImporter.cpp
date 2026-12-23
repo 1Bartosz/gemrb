@@ -54,6 +54,11 @@ bool TISImporter::Open(DataStream* stream)
 		str->ReadDword(TilesSectionLen);
 		str->ReadDword(headerShift);
 		str->ReadDword(TileSize);
+		// IWD5E: HD tiles are a whole multiple of the 64 pixel tile
+		if (TileSize < 64 || TileSize > 256 || TileSize % 64 != 0) {
+			Log(ERROR, "TISImporter", "Unsupported tile size: {}", TileSize);
+			return false;
+		}
 		if (TilesSectionLen == 0xc) { // 0xc for PVR, 0x1400 for palette
 			hasPVRData = true;
 		}
@@ -117,7 +122,9 @@ Holder<Sprite2D> TISImporter::GetTilePVR(int index)
 	PixelFormat fmt = PixelFormat::ARGB32Bit();
 	Region region { 0, 0, static_cast<int>(TileSize), static_cast<int>(TileSize) };
 
-	return { VideoDriver->CreateSprite(region, imageData, fmt) };
+	auto spr = VideoDriver->CreateSprite(region, imageData, fmt);
+	spr->pixelScale = TileSize / 64; // IWD5E: HD tiles
+	return spr;
 }
 
 void TISImporter::Blit(const TISPVRBlock& dataBlock, uint8_t* frameData)
@@ -159,8 +166,10 @@ void TISImporter::Blit(const TISPVRBlock& dataBlock, uint8_t* frameData)
 
 Holder<Sprite2D> TISImporter::GetTilePaletted(int index)
 {
-	strpos_t pos = index * (1024 + 4096) + headerShift;
-	if (str->Size() < pos + 1024 + 4096) {
+	// IWD5E: use the tile size from the header instead of 64x64
+	const size_t pixelCount = TileSize * TileSize;
+	strpos_t pos = index * (1024 + pixelCount) + headerShift;
+	if (str->Size() < pos + 1024 + pixelCount) {
 		// original PS:T AR0609 and AR0612 report far more tiles than are actually present :(
 
 		if (badTile == nullptr) {
@@ -207,12 +216,13 @@ Holder<Sprite2D> TISImporter::GetTilePaletted(int index)
 	fmt.ColorKey = ck;
 	fmt.HasColorKey = pal->GetColorAt(ck) == ColorGreen;
 
-	auto spr = VideoDriver->CreateSprite(Region(0, 0, 64, 64), nullptr, fmt);
+	auto spr = VideoDriver->CreateSprite(Region(0, 0, TileSize, TileSize), nullptr, fmt);
+	spr->pixelScale = TileSize / 64; // IWD5E: HD tiles
 	uint8_t* pixels = static_cast<uint8_t*>(spr->LockSprite());
-	str->Read(pixels, 4096);
+	str->Read(pixels, pixelCount);
 
 	// work around bad data in BG2 AR1700
-	for (int i = 0; i < 4096; ++i) {
+	for (size_t i = 0; i < pixelCount; ++i) {
 		uint8_t& val = pixels[i];
 		const Color& c = pal->GetColorAt(val);
 		if (ckTest(c)) {

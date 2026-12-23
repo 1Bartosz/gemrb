@@ -174,6 +174,9 @@ CoreSettings LoadFromDictionary(InterfaceConfig cfg)
 	CONFIG_INT("MouseFeedback", config.MouseFeedback);
 	CONFIG_INT("MultipleQuickSaves", config.MultipleQuickSaves);
 	CONFIG_INT("UseAsLibrary", config.UseAsLibrary);
+	// IWD5E: HD textures
+	CONFIG_INT("RenderScale", config.RenderScale);
+	config.RenderScale = std::min(std::max(1, config.RenderScale), 4);
 	CONFIG_INT("RepeatKeyDelay", config.ActionRepeatDelay);
 	CONFIG_INT("SaveAsOriginal", config.SaveAsOriginal);
 	CONFIG_INT("SpriteFogOfWar", config.SpriteFoW);

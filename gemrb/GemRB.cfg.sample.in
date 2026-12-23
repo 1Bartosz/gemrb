@@ -55,6 +55,10 @@ Height=480
 # Bits per pixel [Integer:16,32]
 Bpp=32
 
+# Draw with this many device pixels per game pixel, so that larger (HD) tiles
+# keep their detail [Integer:1-4]. SDL2 without the OpenGL backend only.
+#RenderScale=1
+
 # Choices: best (default), linear, nearest
 #ScaleQuality = best
 

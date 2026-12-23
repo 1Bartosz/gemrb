@@ -69,6 +69,7 @@ Uint32 SDLPixelFormatFromBufferFormat(Video::BufferFormat fmt, SDL_Renderer* ren
 class SDLTextureVideoBuffer : public VideoBuffer {
 	SDL_Texture* texture;
 	SDL_Renderer* renderer;
+	int scale; // IWD5E: texture pixels per game pixel; rect stays in game pixels
 
 	// the format of the pixel data the client thinks we use, we may have to convert in CopyPixels()
 	Uint32 inputFormat; // the SDL pixel format equivalent of the requested Video::BufferFormat
@@ -80,16 +81,16 @@ class SDLTextureVideoBuffer : public VideoBuffer {
 	SDL_Surface* conversionBuffer = nullptr;
 
 private:
-	static Region TextureRegion(SDL_Texture* tex, const Point& p)
+	static Region TextureRegion(SDL_Texture* tex, const Point& p, int scale)
 	{
 		int w, h;
 		SDL_QueryTexture(tex, NULL, NULL, &w, &h);
-		return Region(p, ::GemRB::Size(w, h));
+		return Region(p, ::GemRB::Size(w / scale, h / scale));
 	}
 
 public:
-	SDLTextureVideoBuffer(const Point& p, SDL_Texture* texture, Video::BufferFormat fmt, SDL_Renderer* renderer)
-		: VideoBuffer(TextureRegion(texture, p)), texture(texture), renderer(renderer), inputFormat(SDLPixelFormatFromBufferFormat(fmt, NULL))
+	SDLTextureVideoBuffer(const Point& p, SDL_Texture* texture, Video::BufferFormat fmt, SDL_Renderer* renderer, int scale = 1)
+		: VideoBuffer(TextureRegion(texture, p, scale)), texture(texture), renderer(renderer), scale(scale), inputFormat(SDLPixelFormatFromBufferFormat(fmt, NULL))
 	{
 		assert(texture);
 		assert(renderer);
@@ -110,9 +111,27 @@ public:
 		SDL_FreeSurface(conversionBuffer);
 	}
 
+	// IWD5E: make this the render target; SDL then converts game pixels to texture pixels
+	int BindAsTarget() const
+	{
+		int ret = SDL_SetRenderTarget(renderer, texture);
+		if (ret == 0 && scale != 1) {
+			ret = SDL_RenderSetScale(renderer, scale, scale);
+		}
+		return ret;
+	}
+
+	// IWD5E: SDL doesn't scale source rects
+	SDL_Rect TextureRect(const SDL_Rect& r) const
+	{
+		return { r.x * scale, r.y * scale, r.w * scale, r.h * scale };
+	}
+
+	int Scale() const { return scale; }
+
 	void Clear() override
 	{
-		SDL_SetRenderTarget(renderer, texture);
+		BindAsTarget();
 		SDL_SetRenderDrawColor(renderer, 0, 0, 0, SDL_ALPHA_TRANSPARENT);
 #if SDL_COMPILEDVERSION == SDL_VERSIONNUM(2, 0, 10)
 		/**
@@ -127,7 +146,7 @@ public:
 
 	void Clear(const SDL_Rect& rgn)
 	{
-		SDL_SetRenderTarget(renderer, texture);
+		BindAsTarget();
 		SDL_SetRenderDrawColor(renderer, 0, 0, 0, SDL_ALPHA_TRANSPARENT);
 		SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
 		SDL_RenderFillRect(renderer, &rgn);
