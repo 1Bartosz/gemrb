@@ -142,6 +142,7 @@ enum class GFFlags : uint32_t {
 	BETTER_OF_HEARING, // all but bg1 and psts
 	GREY_DISABLED_CONTROLS, // bg1
 	NAME_EVERYONE_ON_TAB, // ees
+	RULES_5E, // IWD5E: D&D 5e rules, needs converted data
 
 	count // must be last
 };

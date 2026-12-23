@@ -11,6 +11,7 @@ FILE(GLOB gemrb_core_LIB_SRCS
 	Audio/Playback.cpp
 	Calendar.cpp
 	CharAnimations.cpp
+	Combat5e.cpp
 	Core.cpp
 	Debug.cpp
 	Dialog.cpp
@@ -53,6 +54,7 @@ FILE(GLOB gemrb_core_LIB_SRCS
 	Region.cpp
 	ResourceDesc.cpp
 	ResourceManager.cpp
+	Rules5e.cpp
 	SaveGameAREExtractor.cpp
 	SaveGameIterator.cpp
 	ScriptEngine.cpp

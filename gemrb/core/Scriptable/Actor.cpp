@@ -32,6 +32,7 @@
 #include "strrefs.h"
 #include "voodooconst.h"
 
+#include "Combat5e.h" // IWD5E
 #include "DataFileMgr.h"
 #include "DialogHandler.h" // checking for dialog
 #include "DisplayMessage.h"
@@ -1617,6 +1618,10 @@ GEM_EXPORT void UpdateActorConfig()
 		CFGCache.storyMode = newMode;
 	}
 	CFGCache.gameDifficulty = Clamp(CFGCache.gameDifficulty, Difficulty::Easy, Difficulty::Insane);
+	// IWD5E: the difficulty slider is off, core is the level without any modifiers
+	if (Combat5e::Enabled()) {
+		CFGCache.gameDifficulty = Difficulty::Core;
+	}
 	// cache hot path mods
 	CFGCache.difficultyLuckMod = gamedata->GetDifficultyMod(2, CFGCache.gameDifficulty);
 	CFGCache.difficultyDamageMod = gamedata->GetDifficultyMod(0, CFGCache.gameDifficulty);
@@ -2348,6 +2353,11 @@ ieDword Actor::GetSpellFailure(bool arcana) const
 //dexterity AC (the lesser the better), do another negation for 3ED rules
 int Actor::GetDexterityAC() const
 {
+	// IWD5E: ability modifier instead of dexmod.2da
+	if (Combat5e::Enabled()) {
+		return Rules5e::AbilityModifier(GetStat(IE_DEX));
+	}
+
 	if (!third) {
 		return core->GetDexterityBonus(STAT_DEX_AC, GetStat(IE_DEX));
 	}
@@ -7432,6 +7442,20 @@ void Actor::PerformAttack(ieDword gameTime)
 			ResetState();
 			return;
 		}
+	}
+
+	// IWD5E: attack roll, damage and log by the 5e rules
+	if (Combat5e::Enabled()) {
+		Combat5e::Attack attack = Combat5e::RollAttack(*this, wi, *target);
+		bool ranged = wi.wflags & WEAPON_RANGED;
+		if (attack.result != Rules5e::AttackResult::Miss) {
+			ieDword critFlag = attack.result == Rules5e::AttackResult::Critical ? UI_CRITICAL : 0;
+			UseItem(wi.slot, ranged ? -2 : -1, target, critFlag | UI_NOAURA, attack.damage);
+		} else if (ranged) { // launch the projectile anyway
+			UseItem(wi.slot, -2, target, UI_MISS | UI_NOAURA);
+		}
+		ResetState();
+		return;
 	}
 
 	// iwd2 rerolls to check for criticals (cf. manual page 45) - the second roll just needs to hit; on miss, it degrades to a normal hit

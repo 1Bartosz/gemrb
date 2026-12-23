@@ -1499,6 +1499,7 @@ static const EnumArray<GFFlags, StringView> game_flags {
 	"BetterOfHearing", // GFFlags::BETTER_OF_HEARING
 	"GreyDisabledControls", // GFFlags::GREY_DISABLED_CONTROLS
 	"NameEveryoneOnTab", // GFFlags::NAME_EVERYONE_ON_TAB
+	"5eRules", // IWD5E: GFFlags::RULES_5E
 };
 
 /** Loads gemrb.ini */
@@ -1596,6 +1597,11 @@ void Interface::LoadGemRBINI()
 		} else {
 			ClearFeature(flag);
 		}
+	}
+
+	// IWD5E: refuse a mix of rule sets
+	if (HasFeature(GFFlags::RULES_5E) && (HasFeature(GFFlags::REVERSE_TOHIT) || HasFeature(GFFlags::RULES_3ED))) {
+		ThrowException("gemrb.ini: 5eRules needs ReverseToHit=0 and 3EdRules=0");
 	}
 
 	// see note in voodooconst.h
