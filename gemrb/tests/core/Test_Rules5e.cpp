@@ -65,6 +65,50 @@ static std::string ResultName(Rules5e::AttackResult result)
 	}
 }
 
+static unsigned int ParseCondition(const std::string& name)
+{
+	static const std::map<std::string, unsigned int> conditions = {
+		{ "none", 0 },
+		{ "blinded", Rules5e::Blinded },
+		{ "invisible", Rules5e::Invisible },
+		{ "paralyzed", Rules5e::Paralyzed },
+		{ "petrified", Rules5e::Petrified },
+		{ "poisoned", Rules5e::Poisoned },
+		{ "restrained", Rules5e::Restrained },
+		{ "stunned", Rules5e::Stunned },
+		{ "unconscious", Rules5e::Unconscious }
+	};
+	return conditions.at(name);
+}
+
+// saves, armor, resistances and conditions
+static Fields EvaluateDefense(const std::string& function, const Fields& input)
+{
+	auto number = [&input](const char* name) { return std::stoi(input.at(name)); };
+	using std::to_string;
+
+	if (function == "conditions") {
+		auto modifiers = Rules5e::ConditionModifiers(ParseCondition(input.at("attacker")), ParseCondition(input.at("target")), number("near"));
+		return { { "advantage", to_string(int(modifiers.advantage)) },
+			 { "disadvantage", to_string(int(modifiers.disadvantage)) },
+			 { "autocrit", to_string(int(modifiers.autoCritical)) } };
+	} else if (function == "save") {
+		auto outcome = Rules5e::ResolveSave(number("d20"), number("bonus"), number("dc"));
+		return { { "total", to_string(outcome.total) }, { "result", outcome.success ? "success" : "fail" } };
+	} else if (function == "dc") {
+		return { { "dc", to_string(Rules5e::SaveDC(number("prof"), number("modifier"))) } };
+	} else if (function == "armor") {
+		return { { "ac", to_string(Rules5e::ArmorBase(number("base"), Rules5e::ArmorCategory(number("category")), number("dex"))) } };
+	} else if (function == "resist") {
+		return { { "damage", to_string(Rules5e::ApplyResistance(number("damage"), number("resist"))) } };
+	} else if (function == "combine") {
+		int combined = Rules5e::CombineResistances(number("first"), number("second"));
+		EXPECT_EQ(combined, Rules5e::CombineResistances(number("second"), number("first")));
+		return { { "resist", to_string(combined) } };
+	}
+	return { { "unknown function", function } };
+}
+
 static Fields Evaluate(const std::string& function, const Fields& input)
 {
 	auto number = [&input](const char* name) { return std::stoi(input.at(name)); };
@@ -77,7 +121,8 @@ static Fields Evaluate(const std::string& function, const Fields& input)
 	} else if (function == "d20") {
 		return { { "d20", to_string(Rules5e::SelectD20(number("first"), number("second"), number("advantage"), number("disadvantage"))) } };
 	} else if (function == "attack") {
-		auto outcome = Rules5e::ResolveAttack(number("d20"), number("bonus"), number("ac"));
+		bool autoCritical = input.count("autocrit") && number("autocrit");
+		auto outcome = Rules5e::ResolveAttack(number("d20"), number("bonus"), number("ac"), autoCritical);
 		return { { "total", to_string(outcome.total) }, { "result", ResultName(outcome.result) } };
 	} else if (function == "ability") {
 		bool dexterity = Rules5e::AttackUsesDexterity(number("str"), number("dex"), number("strength"), number("finesse"));
@@ -87,7 +132,7 @@ static Fields Evaluate(const std::string& function, const Fields& input)
 	} else if (function == "damage") {
 		return { { "damage", to_string(Rules5e::DamageTotal(number("dice"), number("bonus"))) } };
 	}
-	return { { "unknown function", function } };
+	return EvaluateDefense(function, input);
 }
 
 // the cases live in the main IWD 5e repository (data/rules5e-cases.csv), shared with its simulator

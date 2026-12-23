@@ -20,6 +20,8 @@
 
 #include "EffectQueue.h"
 
+#include "Combat5e.h" // IWD5E
+
 #include "damages.h"
 #include "ie_feats.h"
 #include "ie_stats.h"
@@ -1094,7 +1096,9 @@ static int CheckSaves(Actor* actor, Effect* fx)
 	}
 
 	bool saved = false;
-	for (int i = 0; i < 5; i++) {
+	// IWD5E: a sixth saving throw type
+	const int saveCount = Combat5e::Enabled() ? Combat5e::SaveCount : 5;
+	for (int i = 0; i < saveCount; i++) {
 		if (fx->SavingThrowType & (1 << i)) {
 			// FIXME: first bonus handling for iwd2 is just a guess
 			if (globals.iwd2fx) {

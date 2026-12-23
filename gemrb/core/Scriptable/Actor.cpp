@@ -2781,6 +2781,10 @@ void Actor::RefreshEffects(bool first, const stats_t& previous)
 	// FIXME: but the effects may reset this too and we shouldn't touch it in that case (flatfooted!)
 	// flatfooted by invisible attacker: this is handled by GetDefense and ok
 	AC.SetDexterityBonus(GetDexterityAC());
+	// IWD5E: worn armor and armor spells replace the natural armor class if better
+	if (Combat5e::Enabled()) {
+		AC.SetArmorBonus(Combat5e::ArmorBonus(*this));
+	}
 
 	if (HasPlayerClass()) {
 		RefreshPCStats();
@@ -2985,6 +2989,9 @@ void Actor::RefreshHP()
 
 int Actor::GetStyleExtraAPR(ieDword& warriorLevel) const
 {
+	// IWD5E: no extra attacks for proficiency stars
+	if (Combat5e::Enabled()) return 0;
+
 	if (third) return 0;
 
 	ieDword stars = GetProficiency(weaponInfo[0].prof) & PROFS_MASK;
@@ -3193,9 +3200,12 @@ void Actor::RollSaves()
 {
 	static ieByte saveDiceSides = (ieByte) gamedata->GetMiscRule("SAVING_THROW_DICE_SIDES");
 	if (InternalFlags & IF_USEDSAVE) {
-		for (auto& save : lastSave.savingThrow) {
-			save = RAND<ieByte>(1, saveDiceSides);
+		// IWD5E: roll for the sixth type only when it is used
+		const size_t saveCount = Combat5e::Enabled() ? Combat5e::SaveCount : 5;
+		for (size_t i = 0; i < saveCount; i++) {
+			lastSave.savingThrow[i] = RAND<ieByte>(1, saveDiceSides);
 		}
+		if (Combat5e::Enabled()) lastSave.prevType = ieDword(-1);
 		InternalFlags &= ~IF_USEDSAVE;
 	}
 }
@@ -3237,6 +3247,16 @@ static const std::array<int, 5> savingThrows = { IE_SAVEVSSPELL, IE_SAVEVSBREATH
 /** returns true if actor made the save against saving throw type */
 bool Actor::GetSavingThrow(ieDword type, int modifier, const Effect* fx)
 {
+	// IWD5E: ability saves; the modifier only carries adnd bonuses
+	if (Combat5e::Enabled()) {
+		InternalFlags |= IF_USEDSAVE;
+		if (Modified[IE_STATE_ID] & STATE_DEAD) return false;
+		// all effects of a spell use the same roll, so show it once
+		bool display = lastSave.prevType != type;
+		lastSave.prevType = type;
+		return Combat5e::RollSave(*this, type, lastSave.savingThrow[type], fx, display);
+	}
+
 	assert(type < savingThrows.size());
 	InternalFlags |= IF_USEDSAVE;
 	int ret = lastSave.savingThrow[type];
@@ -3364,6 +3384,12 @@ int Actor::NewStat(unsigned int StatIndex, stat_t ModifierValue, ieDword Modifie
 {
 	int oldmod = Modified[StatIndex];
 
+	// IWD5E: resistances are states and do not add up
+	if (Combat5e::Enabled() && Combat5e::IsResistanceStat(StatIndex) && (ModifierType == MOD_ADDITIVE || ModifierType == MOD_ABSOLUTE)) {
+		SetStat(StatIndex, Combat5e::CombineResistances(oldmod, ModifierValue), 1);
+		return Modified[StatIndex] - oldmod;
+	}
+
 	switch (ModifierType) {
 		case MOD_ADDITIVE:
 			//flat point modifier
@@ -3418,6 +3444,12 @@ int Actor::NewStat(unsigned int StatIndex, stat_t ModifierValue, ieDword Modifie
 int Actor::NewBase(unsigned int StatIndex, stat_t ModifierValue, ieDword ModifierType)
 {
 	int oldmod = BaseStats[StatIndex];
+
+	// IWD5E: resistances are states and do not add up
+	if (Combat5e::Enabled() && Combat5e::IsResistanceStat(StatIndex) && (ModifierType == MOD_ADDITIVE || ModifierType == MOD_ABSOLUTE)) {
+		SetBase(StatIndex, Combat5e::CombineResistances(oldmod, ModifierValue));
+		return BaseStats[StatIndex] - oldmod;
+	}
 
 	switch (ModifierType) {
 		case MOD_ADDITIVE:
@@ -6100,6 +6132,9 @@ int Actor::GetHpAdjustment(int multiplier, bool modified) const
 {
 	int val;
 
+	// IWD5E: hit points already contain the constitution modifier
+	if (Combat5e::Enabled()) return 0;
+
 	// only player classes get this bonus
 	if (!HasPlayerClass()) {
 		return 0;
@@ -7766,6 +7801,13 @@ int Actor::HandleDamageTypeMods(int dmgType, Actor* attacker, int& damage, ieDwo
 
 	if (!it->second.resist_stat) {
 		return 0;
+	}
+
+	// IWD5E: resistance states instead of percentages
+	if (Combat5e::Enabled()) {
+		int before = damage;
+		damage = Combat5e::ApplyResistance(*this, dmgType, damage, static_cast<int>(GetSafeStat(it->second.resist_stat)));
+		return damage > 0 ? before - damage : DR_IMMUNE;
 	}
 
 	// check for bonuses for specific damage types

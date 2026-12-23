@@ -1058,6 +1058,8 @@ int fx_ac_vs_damage_type_modifier(Scriptable* /*Owner*/, Actor* target, Effect* 
 
 	//convert to signed so -1 doesn't turn to an astronomical number
 	if (type == 16) { // natural AC
+		// IWD5E: only converted armor counts, see Combat5e::ArmorBonus
+		if (core->HasFeature(GFFlags::RULES_5E)) return FX_INSERT;
 		if (fx->TimingMode == FX_DURATION_INSTANT_PERMANENT) {
 			if (target->AC.GetNatural() > (signed) fx->Parameter1) {
 				target->AC.SetNatural(fx->Parameter1);
@@ -1789,6 +1791,8 @@ int fx_set_invisible_state(Scriptable* Owner, Actor* target, Effect* fx)
 			} else {
 				STATE_SET(STATE_INVISIBLE);
 			}
+			// IWD5E: advantage instead of a bonus
+			if (core->HasFeature(GFFlags::RULES_5E)) break;
 			if (fx->FirstApply || fx->TimingMode != FX_DURATION_INSTANT_PERMANENT) {
 				target->ToHit.HandleFxBonus(4, fx->TimingMode == FX_DURATION_INSTANT_PERMANENT);
 			}
@@ -3125,6 +3129,13 @@ int fx_set_blind_state(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 		} else
 			stat = 0;
 		fx->Duration = core->GetGame()->GameTime + stat;
+	}
+
+	// IWD5E: only a condition, see Combat5e::RollAttack
+	if (core->HasFeature(GFFlags::RULES_5E)) {
+		STATE_SET(STATE_BLIND);
+		target->AddPortraitIcon(PI_BLIND);
+		return FX_APPLIED;
 	}
 
 	//don't do this effect twice (bug exists in BG2, but fixed in IWD2)
@@ -8361,6 +8372,10 @@ int fx_save_bonus(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	STAT_MOD(IE_SAVEVSPOLY);
 	STAT_MOD(IE_SAVEVSBREATH);
 	STAT_MOD(IE_SAVEVSSPELL);
+	// IWD5E: charisma saves
+	if (core->HasFeature(GFFlags::RULES_5E)) {
+		STAT_MOD(IE_ANIMATION_ONLY_HASTE);
+	}
 	return FX_APPLIED;
 }
 

@@ -312,7 +312,7 @@ struct ModalState {
 };
 
 struct SaveInfo {
-	ieByte savingThrow[5] {};
+	ieByte savingThrow[6] {}; // IWD5E: the last one is for charisma, only with 5eRules
 	// for feedback rate limiting
 	ieDword prevType = ieDword(-1);
 	int prevRoll = -1;

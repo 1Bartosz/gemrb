@@ -43,12 +43,80 @@ namespace Rules5e {
 		return advantage ? std::max(first, second) : std::min(first, second);
 	}
 
-	AttackOutcome ResolveAttack(int d20, int bonus, int armorClass)
+	AttackOutcome ResolveAttack(int d20, int bonus, int armorClass, bool autoCritical)
 	{
 		int total = d20 + bonus;
 		if (d20 == 20) return { total, AttackResult::Critical };
 		if (d20 == 1) return { total, AttackResult::Miss };
-		return { total, total >= armorClass ? AttackResult::Hit : AttackResult::Miss };
+		if (total < armorClass) return { total, AttackResult::Miss };
+		return { total, autoCritical ? AttackResult::Critical : AttackResult::Hit };
+	}
+
+	AttackModifiers ConditionModifiers(unsigned int attacker, unsigned int target, bool within5Feet)
+	{
+		constexpr unsigned int easyTarget = Blinded | Paralyzed | Petrified | Restrained | Stunned | Unconscious;
+		constexpr unsigned int badAttacker = Blinded | Poisoned | Restrained;
+		AttackModifiers modifiers;
+		modifiers.advantage = (attacker & Invisible) || (target & easyTarget);
+		modifiers.disadvantage = (target & Invisible) || (attacker & badAttacker);
+		modifiers.autoCritical = within5Feet && (target & (Paralyzed | Unconscious));
+		return modifiers;
+	}
+
+	SaveOutcome ResolveSave(int d20, int bonus, int dc)
+	{
+		int total = d20 + bonus;
+		return { total, total >= dc };
+	}
+
+	int SaveDC(int proficiency, int abilityModifier)
+	{
+		return 8 + proficiency + abilityModifier;
+	}
+
+	int ArmorBase(int base, ArmorCategory category, int dexterityModifier)
+	{
+		switch (category) {
+			case ArmorCategory::Light:
+				return base + dexterityModifier;
+			case ArmorCategory::Medium:
+				return base + std::min(dexterityModifier, 2);
+			case ArmorCategory::Heavy:
+				return base;
+			default:
+				return 0;
+		}
+	}
+
+	bool IsResistance(int value)
+	{
+		return value == Vulnerable || value == Mixed || value == Normal || value == Resistant || value == Immune;
+	}
+
+	int CombineResistances(int first, int second)
+	{
+		if (first == Immune || second == Immune) return Immune;
+		bool resistant = first == Resistant || second == Resistant || first == Mixed || second == Mixed;
+		bool vulnerable = first == Vulnerable || second == Vulnerable || first == Mixed || second == Mixed;
+		if (resistant && vulnerable) return Mixed;
+		if (resistant) return Resistant;
+		return vulnerable ? Vulnerable : Normal;
+	}
+
+	int ApplyResistance(int damage, int resistance)
+	{
+		switch (resistance) {
+			case Immune:
+				return 0;
+			case Resistant:
+				return damage / 2;
+			case Vulnerable:
+				return damage * 2;
+			case Mixed:
+				return damage / 2 * 2;
+			default:
+				return damage;
+		}
 	}
 
 	bool AttackUsesDexterity(int strength, int dexterity, bool strengthWeapon, bool finesse)

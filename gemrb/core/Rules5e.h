@@ -46,7 +46,62 @@ namespace Rules5e {
 	// the die that counts; advantage and disadvantage cancel each other out
 	GEM_EXPORT int SelectD20(int first, int second, bool advantage, bool disadvantage);
 
-	GEM_EXPORT AttackOutcome ResolveAttack(int d20, int bonus, int armorClass);
+	// autoCritical: any hit is a critical one (paralyzed or unconscious target within 5 feet)
+	GEM_EXPORT AttackOutcome ResolveAttack(int d20, int bonus, int armorClass, bool autoCritical = false);
+
+	// only the conditions that change attack rolls
+	enum Condition : unsigned int {
+		Blinded = 1,
+		Invisible = 2, // to the other side of the attack
+		Paralyzed = 4,
+		Petrified = 8,
+		Poisoned = 16,
+		Restrained = 32,
+		Stunned = 64,
+		Unconscious = 128
+	};
+
+	struct AttackModifiers {
+		bool advantage;
+		bool disadvantage;
+		bool autoCritical;
+	};
+
+	GEM_EXPORT AttackModifiers ConditionModifiers(unsigned int attacker, unsigned int target, bool within5Feet);
+
+	struct SaveOutcome {
+		int total;
+		bool success;
+	};
+
+	// natural 1 and 20 are nothing special here
+	GEM_EXPORT SaveOutcome ResolveSave(int d20, int bonus, int dc);
+	GEM_EXPORT int SaveDC(int proficiency, int abilityModifier);
+
+	enum class ArmorCategory {
+		None,
+		Light,
+		Medium,
+		Heavy
+	};
+
+	// armor and natural armor do not add up, the better one counts
+	GEM_EXPORT int ArmorBase(int base, ArmorCategory category, int dexterityModifier);
+
+	// one number per damage type; Mixed is resistance and vulnerability at once
+	enum Resistance {
+		Vulnerable = -100,
+		Mixed = -50,
+		Normal = 0,
+		Resistant = 50,
+		Immune = 100
+	};
+
+	GEM_EXPORT bool IsResistance(int value);
+	// sources do not add up; the order does not matter
+	GEM_EXPORT int CombineResistances(int first, int second);
+	// other values than the ones above change nothing
+	GEM_EXPORT int ApplyResistance(int damage, int resistance);
 
 	// finesse uses the better ability, otherwise the weapon decides: melee and thrown ones set strength
 	GEM_EXPORT bool AttackUsesDexterity(int strength, int dexterity, bool strengthWeapon, bool finesse);

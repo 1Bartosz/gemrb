@@ -29,6 +29,7 @@
 namespace GemRB {
 
 class Actor;
+struct Effect;
 struct WeaponInfo;
 
 namespace Combat5e {
@@ -41,6 +42,17 @@ namespace Combat5e {
 	bool Enabled();
 	int ProficiencyBonus(const Actor& actor);
 	Attack RollAttack(const Actor& attacker, const WeaponInfo& weapon, const Actor& target);
+
+	// how much the best worn armor or armor spell adds to natural armor class and dexterity
+	int ArmorBonus(const Actor& actor);
+
+	// ability: 0-5 = wis, dex, con, int, str, cha, the bits of the saving throw type
+	constexpr unsigned int SaveCount = 6;
+	bool RollSave(const Actor& actor, unsigned int ability, int d20, const Effect* fx, bool display);
+
+	bool IsResistanceStat(unsigned int stat);
+	int CombineResistances(int current, int added);
+	int ApplyResistance(const Actor& target, int damageType, int damage, int resistance);
 
 }
 
