@@ -7910,7 +7910,9 @@ void Actor::UpdateActorState()
 			// attacking enemies when they turned neutral — which is worse
 			// but it's also needed for cleave and now the counter case above works with LastTargetPersistent as well,
 			// as ClearActions resets attackProjectile
-			GetCurrentArea()->AddProjectile(attackProjectile, Pos, objects.LastTargetPersistent, false);
+			// IWD5E: a hit does not move to another target, there was no roll against its armor class
+			ieDword projectileTarget = Combat5e::Enabled() ? attackProjectileTarget : objects.LastTargetPersistent;
+			GetCurrentArea()->AddProjectile(attackProjectile, Pos, projectileTarget, false);
 			attackProjectile = nullptr;
 		}
 	}
@@ -9887,6 +9889,7 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 			pro->TFlags |= PTF_TIMELESS;
 		}
 		attackProjectile = pro;
+		attackProjectileTarget = target->GetGlobalID(); // IWD5E
 		// check if critical hit needs a screenshake
 		bool pm = InParty || (target->Type == ST_ACTOR && Scriptable::As<Actor>(target)->InParty);
 		if (flags & UI_CRITICAL && CFGCache.critHitShake && pm) {

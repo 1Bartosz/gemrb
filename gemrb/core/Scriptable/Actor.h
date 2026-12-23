@@ -548,6 +548,7 @@ private:
 
 	char AttackStance = 0;
 	Projectile* attackProjectile = nullptr; // regular weapon payload projectile
+	ieDword attackProjectileTarget = 0; // IWD5E: the one that the attack was rolled against
 	bool secondround = false; // true every second round of attack
 	int attacksperround = 0;
 

@@ -1433,6 +1433,7 @@ void Inventory::CacheWeaponInfo(bool leftOrRight) const
 	wi.extHeader = nullptr; // for the error paths; properly set at the end
 	wi.item = nullptr;
 	wi.wflags = 0;
+	wi.hasLauncher = false; // IWD5E: also after a switch from a bow to a melee weapon
 
 	const CREItem* weapon;
 	if (ranged) {
@@ -1499,7 +1500,6 @@ void Inventory::CacheWeaponInfo(bool leftOrRight) const
 			wi.launcherDiceThrown = launcherHeader->DiceThrown;
 			wi.launcherDiceSides = launcherHeader->DiceSides;
 		} else {
-			wi.hasLauncher = false; // IWD5E
 			wi.launcherDmgBonus = 0;
 			wi.launcherTHAC0Bonus = 0;
 		}
@@ -1733,7 +1733,8 @@ void Inventory::BreakItemSlot(ieDword slot)
 	} else {
 		newItem = itm->ReplacementItem;
 	}
-	gamedata->FreeItem(itm, Slot->ItemResRef, true);
+	// IWD5E: stays in the cache, the weaponInfo of others with the same ammunition points to it
+	gamedata->FreeItem(itm, Slot->ItemResRef, false);
 	//this depends on setslotitemres using setslotitem
 	SetSlotItemRes(newItem, slot, 0, 0, 0);
 	ieDword slotEffects = core->QuerySlotEffects(slot);

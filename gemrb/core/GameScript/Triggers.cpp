@@ -4127,7 +4127,8 @@ int GameScript::Unusable(Scriptable* Sender, const Trigger* parameters)
 	} else {
 		ret = 1;
 	}
-	gamedata->FreeItem(item, parameters->resref0Parameter, true);
+	// IWD5E: stays in the cache, somebody's weaponInfo may point to it
+	gamedata->FreeItem(item, parameters->resref0Parameter, false);
 	return ret;
 }
 
