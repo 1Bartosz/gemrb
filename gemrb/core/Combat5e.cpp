@@ -26,6 +26,7 @@
 #include "Effect.h"
 #include "EffectQueue.h"
 #include "Game.h"
+#include "GameData.h"
 #include "Interface.h"
 #include "Item.h"
 
@@ -36,6 +37,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdlib>
+#include <map>
 
 namespace GemRB {
 
@@ -68,6 +70,8 @@ namespace Combat5e {
 	static constexpr int MIN_FIXED_DC = 8;
 
 	// ITM extended header flags
+	static constexpr ieDword ITEM_MARTIAL5E = 1 << 18;
+	static constexpr ieDword ITEM_LIGHT5E = 1 << 19;
 	static constexpr ieDword ITEM_REACH5E = 1 << 23;
 	static constexpr ieDword ITEM_CONVERTED5E = 0x80000000;
 
@@ -104,6 +108,72 @@ namespace Combat5e {
 			Log(COMBAT, "5e", "warn actor={} reason=creature-not-converted", actor.GetGlobalID());
 		}
 		return bonus;
+	}
+
+	// a row of 5eclass.2da, written by the data pipeline
+	struct ClassProficiencies {
+		bool known = false;
+		unsigned int saves = 0; // the bits of IE_SAVEPROFICIENCIES5E
+		int castingAbility = 0; // the values of IE_CASTINGABILITY5E
+		bool simpleWeapons = false;
+		Rules5e::MartialAccess martialWeapons = Rules5e::MartialAccess::None;
+	};
+
+	static ClassProficiencies LoadClassProficiencies(const std::string& className)
+	{
+		ClassProficiencies result;
+		AutoTable table = gamedata->LoadTable("5eclass", true);
+		if (!table) return result;
+		auto row = table->GetRowIndex(className);
+		if (row == TableMgr::npos) return result;
+
+		result.known = true;
+		result.saves = table->QueryFieldUnsigned<unsigned int>(row, table->GetColumnIndex("SAVES"));
+		result.castingAbility = table->QueryFieldSigned<int>(row, table->GetColumnIndex("CASTING"));
+		result.simpleWeapons = table->QueryFieldSigned<int>(row, table->GetColumnIndex("SIMPLE")) != 0;
+		result.martialWeapons = Rules5e::MartialAccess(table->QueryFieldSigned<int>(row, table->GetColumnIndex("MARTIAL")));
+		return result;
+	}
+
+	// only for party members, the others have everything in their files
+	static const ClassProficiencies& GetClassProficiencies(const Actor& actor)
+	{
+		static std::map<ieDword, ClassProficiencies> cache;
+
+		ieDword classID = actor.GetActiveClass();
+		auto entry = cache.find(classID);
+		if (entry == cache.end()) {
+			entry = cache.emplace(classID, LoadClassProficiencies(actor.GetClassName(classID))).first;
+		}
+		if (!entry->second.known) {
+			Log(COMBAT, "5e", "warn actor={} reason=class-not-converted class={}", actor.GetGlobalID(), classID);
+		}
+		return entry->second;
+	}
+
+	// weaponFlags: of the weapon itself, for ammunition of its launcher
+	static int WeaponProficiency(const Actor& actor, ieDword weaponFlags, bool finesse)
+	{
+		if (actor.InParty) {
+			const ClassProficiencies& known = GetClassProficiencies(actor);
+			bool proficient = weaponFlags & ITEM_MARTIAL5E ? Rules5e::HasMartialProficiency(known.martialWeapons, weaponFlags & ITEM_LIGHT5E, finesse) : known.simpleWeapons;
+			if (!proficient) return 0;
+		}
+		return ProficiencyBonus(actor);
+	}
+
+	static bool HasSaveProficiency(const Actor& actor, unsigned int ability)
+	{
+		unsigned int saves = Stat(actor, IE_SAVEPROFICIENCIES5E);
+		if (actor.InParty) saves |= GetClassProficiencies(actor).saves;
+		return saves & (1 << ability);
+	}
+
+	static int GetCastingAbility(const Actor& actor)
+	{
+		int ability = Stat(actor, IE_CASTINGABILITY5E);
+		if (!ability && actor.InParty) ability = GetClassProficiencies(actor).castingAbility;
+		return ability;
 	}
 
 	// a d20 roll with everything the log needs
@@ -214,7 +284,8 @@ namespace Combat5e {
 	Attack RollAttack(const Actor& attacker, const WeaponInfo& weapon, const Actor& target)
 	{
 		const ITMExtHeader& header = *weapon.extHeader;
-		if (!(header.RechargeFlags & ITEM_CONVERTED5E)) {
+		const ieDword weaponFlags = weapon.hasLauncher ? weapon.launcherFlags : header.RechargeFlags;
+		if (!(header.RechargeFlags & weaponFlags & ITEM_CONVERTED5E)) {
 			Log(COMBAT, "5e", "warn actor={} reason=weapon-not-converted item={}", attacker.GetGlobalID(), weapon.item->Name);
 		}
 		bool unconvertedArmor = false;
@@ -228,7 +299,7 @@ namespace Combat5e {
 		bool useDexterity = Rules5e::AttackUsesDexterity(strength, dexterity, weapon.wflags & WEAPON_USESTRENGTH, weapon.wflags & WEAPON_FINESSE);
 		int ability = Rules5e::AbilityModifier(useDexterity ? dexterity : strength);
 
-		int proficiency = ProficiencyBonus(attacker);
+		int proficiency = WeaponProficiency(attacker, weaponFlags, weapon.wflags & WEAPON_FINESSE);
 		int item = static_cast<ieWordSigned>(header.THAC0Bonus) + weapon.launcherTHAC0Bonus;
 		// the base of party members comes from the adnd class tables
 		int other = (attacker.InParty ? 0 : attacker.ToHit.GetBase()) + attacker.ToHit.GetFxBonus() + Stat(attacker, IE_HITBONUS);
@@ -249,19 +320,21 @@ namespace Combat5e {
 		const char* resultName = "miss";
 		if (result == Rules5e::AttackResult::Hit) resultName = "hit";
 		if (result == Rules5e::AttackResult::Critical) resultName = "crit";
-		Log(COMBAT, "5e", "attack actor={} target={} d20={} adv={} first={} second={} ability={} prof={} item={} other={} total={} ac={} autocrit={} averted={} result={}",
-		    attacker.GetGlobalID(), target.GetGlobalID(), roll.result, roll.advantage, roll.first, roll.second,
+		Log(COMBAT, "5e", "attack actor={} target={} weapon={} d20={} adv={} first={} second={} ability={} prof={} item={} other={} total={} ac={} autocrit={} averted={} result={}",
+		    attacker.GetGlobalID(), target.GetGlobalID(), weapon.item->Name, roll.result, roll.advantage, roll.first, roll.second,
 		    ability, proficiency, item, other, total, armorClass, int(modifiers.autoCritical), int(averted), resultName);
 		DisplayAttack(attacker, roll, total, armorClass, result);
 		if (result == Rules5e::AttackResult::Miss) return { result, 0 };
 
-		int count = Rules5e::DamageDiceCount(header.DiceThrown, result == Rules5e::AttackResult::Critical);
-		int dice = core->Roll(count, header.DiceSides, 0);
+		int sides = weapon.hasLauncher ? weapon.launcherDiceSides : header.DiceSides;
+		int count = weapon.hasLauncher ? weapon.launcherDiceThrown : header.DiceThrown;
+		count = Rules5e::DamageDiceCount(count, result == Rules5e::AttackResult::Critical);
+		int dice = core->Roll(count, sides, 0);
 		int itemDamage = header.DamageBonus + weapon.launcherDmgBonus;
 		int otherDamage = Stat(attacker, IE_DAMAGEBONUS);
 		int damage = Rules5e::DamageTotal(dice, ability + itemDamage + otherDamage);
 		Log(COMBAT, "5e", "damage actor={} target={} count={} sides={} dice={} ability={} item={} other={} total={}",
-		    attacker.GetGlobalID(), target.GetGlobalID(), count, header.DiceSides, dice, ability, itemDamage, otherDamage, damage);
+		    attacker.GetGlobalID(), target.GetGlobalID(), count, sides, dice, ability, itemDamage, otherDamage, damage);
 		return { result, damage };
 	}
 
@@ -274,7 +347,7 @@ namespace Combat5e {
 		}
 
 		const Actor* caster = fx ? core->GetGame()->GetActorByGlobalID(fx->CasterID) : nullptr;
-		int ability = caster ? Stat(*caster, IE_CASTINGABILITY5E) : 0;
+		int ability = caster ? GetCastingAbility(*caster) : 0;
 		if (ability < 1 || ability > 6) {
 			Log(COMBAT, "5e", "warn actor={} reason=no-casting-ability", caster ? caster->GetGlobalID() : 0);
 			return Rules5e::SaveDC(caster ? ProficiencyBonus(*caster) : 0, 0);
@@ -289,8 +362,7 @@ namespace Combat5e {
 		unsigned int bonusStat = saves[type].bonusStat;
 
 		int ability = Rules5e::AbilityModifier(Stat(actor, abilityStats[index]));
-		bool proficient = Stat(actor, IE_SAVEPROFICIENCIES5E) & (1 << index);
-		int proficiency = proficient ? ProficiencyBonus(actor) : 0;
+		int proficiency = HasSaveProficiency(actor, index) ? ProficiencyBonus(actor) : 0;
 		int other = Stat(actor, bonusStat);
 		// the base of party members comes from the adnd class tables
 		if (actor.InParty) other -= static_cast<int>(actor.GetBase(bonusStat));

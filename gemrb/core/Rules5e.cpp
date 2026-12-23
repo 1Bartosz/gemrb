@@ -52,6 +52,20 @@ namespace Rules5e {
 		return { total, autoCritical ? AttackResult::Critical : AttackResult::Hit };
 	}
 
+	bool HasMartialProficiency(MartialAccess access, bool light, bool finesse)
+	{
+		switch (access) {
+			case MartialAccess::All:
+				return true;
+			case MartialAccess::Light:
+				return light;
+			case MartialAccess::FinesseOrLight:
+				return light || finesse;
+			default:
+				return false;
+		}
+	}
+
 	AttackModifiers ConditionModifiers(unsigned int attacker, unsigned int target, bool within5Feet)
 	{
 		constexpr unsigned int easyTarget = Blinded | Paralyzed | Petrified | Restrained | Stunned | Unconscious;

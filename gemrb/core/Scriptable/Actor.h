@@ -282,6 +282,11 @@ struct WeaponInfo {
 	int profdmgbon = 0;
 	int launcherDmgBonus = 0;
 	int launcherTHAC0Bonus = 0;
+	// IWD5E: the damage die and the properties belong to the launcher, not to its ammunition
+	bool hasLauncher = false;
+	ieDword launcherFlags = 0;
+	int launcherDiceThrown = 0;
+	int launcherDiceSides = 0;
 	const Item* item = nullptr;
 	const ITMExtHeader* extHeader = nullptr;
 };

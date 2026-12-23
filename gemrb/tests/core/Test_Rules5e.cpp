@@ -87,7 +87,16 @@ static Fields EvaluateDefense(const std::string& function, const Fields& input)
 	auto number = [&input](const char* name) { return std::stoi(input.at(name)); };
 	using std::to_string;
 
-	if (function == "conditions") {
+	if (function == "martial") {
+		static const std::map<std::string, Rules5e::MartialAccess> access = {
+			{ "none", Rules5e::MartialAccess::None },
+			{ "all", Rules5e::MartialAccess::All },
+			{ "light", Rules5e::MartialAccess::Light },
+			{ "finesse_light", Rules5e::MartialAccess::FinesseOrLight }
+		};
+		bool proficient = Rules5e::HasMartialProficiency(access.at(input.at("access")), number("light"), number("finesse"));
+		return { { "proficient", to_string(int(proficient)) } };
+	} else if (function == "conditions") {
 		auto modifiers = Rules5e::ConditionModifiers(ParseCondition(input.at("attacker")), ParseCondition(input.at("target")), number("near"));
 		return { { "advantage", to_string(int(modifiers.advantage)) },
 			 { "disadvantage", to_string(int(modifiers.disadvantage)) },

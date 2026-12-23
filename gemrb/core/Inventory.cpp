@@ -1493,7 +1493,13 @@ void Inventory::CacheWeaponInfo(bool leftOrRight) const
 		if (launcher->ItemResRef != weapon->ItemResRef) { // don't add bonuses without both launcher and ammo or they would be doubled
 			wi.launcherDmgBonus = launcherHeader->DamageBonus; // save the original bonus
 			wi.launcherTHAC0Bonus = launcherHeader->THAC0Bonus;
+			// IWD5E: for Combat5e::RollAttack
+			wi.hasLauncher = true;
+			wi.launcherFlags = launcherHeader->RechargeFlags;
+			wi.launcherDiceThrown = launcherHeader->DiceThrown;
+			wi.launcherDiceSides = launcherHeader->DiceSides;
 		} else {
+			wi.hasLauncher = false; // IWD5E
 			wi.launcherDmgBonus = 0;
 			wi.launcherTHAC0Bonus = 0;
 		}

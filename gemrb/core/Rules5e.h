@@ -49,6 +49,16 @@ namespace Rules5e {
 	// autoCritical: any hit is a critical one (paralyzed or unconscious target within 5 feet)
 	GEM_EXPORT AttackOutcome ResolveAttack(int d20, int bonus, int armorClass, bool autoCritical = false);
 
+	// which martial weapons a class is proficient with
+	enum class MartialAccess {
+		None,
+		All,
+		Light,
+		FinesseOrLight
+	};
+
+	GEM_EXPORT bool HasMartialProficiency(MartialAccess access, bool light, bool finesse);
+
 	// only the conditions that change attack rolls
 	enum Condition : unsigned int {
 		Blinded = 1,
