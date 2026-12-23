@@ -123,7 +123,7 @@ Holder<Sprite2D> TISImporter::GetTilePVR(int index)
 	Region region { 0, 0, static_cast<int>(TileSize), static_cast<int>(TileSize) };
 
 	auto spr = VideoDriver->CreateSprite(region, imageData, fmt);
-	spr->pixelScale = TileSize / 64; // IWD5E: HD tiles
+	spr->SetPixelScale(TileSize / 64); // IWD5E: HD tiles
 	return spr;
 }
 
@@ -217,7 +217,7 @@ Holder<Sprite2D> TISImporter::GetTilePaletted(int index)
 	fmt.HasColorKey = pal->GetColorAt(ck) == ColorGreen;
 
 	auto spr = VideoDriver->CreateSprite(Region(0, 0, TileSize, TileSize), nullptr, fmt);
-	spr->pixelScale = TileSize / 64; // IWD5E: HD tiles
+	spr->SetPixelScale(TileSize / 64); // IWD5E: HD tiles
 	uint8_t* pixels = static_cast<uint8_t*>(spr->LockSprite());
 	str->Read(pixels, pixelCount);
 

@@ -28,7 +28,7 @@ const TypeID Sprite2D::ID = { "Sprite2D" };
 
 Sprite2D::Iterator Sprite2D::GetIterator(IPixelIterator::Direction xdir, IPixelIterator::Direction ydir)
 {
-	return GetIterator(xdir, ydir, Region(Point(), Frame.size));
+	return GetIterator(xdir, ydir, Region(Point(), PixelSize()));
 }
 
 Sprite2D::Iterator Sprite2D::GetIterator(IPixelIterator::Direction xdir, IPixelIterator::Direction ydir,
@@ -41,7 +41,7 @@ Sprite2D::Iterator Sprite2D::GetIterator(IPixelIterator::Direction xdir, IPixelI
 
 Sprite2D::Iterator Sprite2D::GetIterator(IPixelIterator::Direction xdir, IPixelIterator::Direction ydir) const
 {
-	return GetIterator(xdir, ydir, Region(Point(), Frame.size));
+	return GetIterator(xdir, ydir, Region(Point(), PixelSize()));
 }
 
 Sprite2D::Iterator Sprite2D::GetIterator(IPixelIterator::Direction xdir, IPixelIterator::Direction ydir,
@@ -82,11 +82,20 @@ Sprite2D::~Sprite2D() noexcept
 	}
 }
 
+void Sprite2D::SetPixelScale(int scale) noexcept
+{
+	const Size size = PixelSize();
+	const Point origin(Frame.x * pixelScale, Frame.y * pixelScale);
+	Frame = Region(origin.x / scale, origin.y / scale, size.w / scale, size.h / scale);
+	pixelScale = scale;
+}
+
 Color Sprite2D::GetPixel(const Point& p) const noexcept
 {
 	if (Region(0, 0, Frame.w, Frame.h).PointInside(p)) {
 		Iterator it = GetIterator();
-		it.Advance(p.y * Frame.w + p.x);
+		// IWD5E: HD textures
+		it.Advance((p.y * PixelSize().w + p.x) * pixelScale);
 		return it.ReadRGBA();
 	}
 	return Color();
@@ -143,7 +152,7 @@ bool Sprite2D::ConvertFormatTo(const PixelFormat& newfmt) noexcept
 	// we rely on the subclasses to handle most format conversions
 	if (format.RLE && newfmt.RLE == false && newfmt.Bpp == 1) {
 		uint8_t* rledata = static_cast<uint8_t*>(pixels);
-		pixels = DecodeRLEData(rledata, Frame.size, format.ColorKey);
+		pixels = DecodeRLEData(rledata, PixelSize(), format.ColorKey); // IWD5E: HD textures
 		if (freePixels) {
 			free(rledata);
 		} else {

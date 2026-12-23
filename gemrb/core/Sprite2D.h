@@ -100,7 +100,7 @@ protected:
 public:
 	Region Frame;
 	BlitFlags renderFlags = BlitFlags::NONE;
-	// IWD5E: pixels per game pixel; Frame stays in pixels, only BlitGameSprite supports values over 1
+	// IWD5E: stored pixels per game pixel, more than 1 for HD textures. Frame is always in game pixels
 	int pixelScale = 1;
 
 	Sprite2D(const Region&, void* pixels, const PixelFormat& fmt, uint16_t pitch) noexcept;
@@ -108,6 +108,10 @@ public:
 	Sprite2D(const Sprite2D& obj) noexcept;
 	Sprite2D(Sprite2D&&) noexcept;
 	virtual ~Sprite2D() noexcept;
+
+	// IWD5E: turn a sprite created with its full pixel size into an HD texture
+	void SetPixelScale(int scale) noexcept;
+	Size PixelSize() const noexcept { return Size(Frame.w * pixelScale, Frame.h * pixelScale); }
 
 	virtual Holder<Sprite2D> copy() const { return MakeHolder<Sprite2D>(*this); };
 

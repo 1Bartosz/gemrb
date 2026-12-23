@@ -125,6 +125,7 @@ struct CoreSettings {
 	int TouchInput = -1;
 	std::string SystemEncoding = "UTF-8";
 	std::string ScaleQuality = "best";
+	std::string FrameDump; // IWD5E: development aid, a BMP file for full resolution frames
 
 	variables_t vars;
 };

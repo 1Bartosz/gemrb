@@ -20,6 +20,8 @@
 
 #include "SDL20Video.h"
 
+#include "FrameDump.h"
+
 #include "Interface.h"
 
 #ifdef USE_TRACY
@@ -333,6 +335,11 @@ void SDL20VideoDriver::SwapBuffers(VideoBuffers& buffers)
 	blitRGBAShader->SetUniformValue("u_brightness", 1, 1);
 	blitRGBAShader->SetUniformValue("u_contrast", 1, 1);
 #endif
+
+	// IWD5E: development aid
+	if (!core->config.FrameDump.empty() && !buffers.empty()) {
+		DumpFrame(renderer, static_cast<SDLTextureVideoBuffer*>(buffers.front())->GetTexture(), core->config.FrameDump);
+	}
 
 	SDL_SetRenderTarget(renderer, NULL);
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, SDL_ALPHA_OPAQUE);

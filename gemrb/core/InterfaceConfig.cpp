@@ -299,6 +299,7 @@ CoreSettings LoadFromDictionary(InterfaceConfig cfg)
 	CONFIG_STRING("DelayPlugin", config.DelayPlugin);
 	CONFIG_STRING("Encoding", config.Encoding);
 	CONFIG_STRING("ScaleQuality", config.ScaleQuality);
+	CONFIG_STRING("FrameDump", config.FrameDump); // IWD5E
 
 	auto value = cfg.Get("ModPath", "");
 	if (value.length()) {

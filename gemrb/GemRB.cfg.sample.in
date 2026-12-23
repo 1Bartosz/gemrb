@@ -62,6 +62,9 @@ Bpp=32
 # Choices: best (default), linear, nearest
 #ScaleQuality = best
 
+# For testing: keep saving the game window in its full render resolution to this BMP file
+#FrameDump=
+
 # Cap FPS, 0 = request VSync (SDL2 only, default), -1 = no limit, 30+ = cap value
 #CapFPS=0
 

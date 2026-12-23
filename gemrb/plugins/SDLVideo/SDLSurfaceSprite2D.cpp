@@ -58,10 +58,12 @@ SDLSurfaceSprite2D::SDLSurfaceSprite2D(const Region& rgn, const PixelFormat& fmt
 {}
 
 SDLSurfaceSprite2D::SDLSurfaceSprite2D(const SDLSurfaceSprite2D& obj) noexcept
-	: SDLSurfaceSprite2D(obj.Frame, nullptr, obj.format)
+	: SDLSurfaceSprite2D(Region(obj.Frame.origin, obj.PixelSize()), nullptr, obj.format)
 {
 	renderFlags = obj.renderFlags;
-	pixelScale = obj.pixelScale; // IWD5E: HD textures
+	// IWD5E: HD textures
+	Frame = obj.Frame;
+	pixelScale = obj.pixelScale;
 	appliedBlitFlags = obj.appliedBlitFlags;
 	appliedTint = obj.appliedTint;
 
