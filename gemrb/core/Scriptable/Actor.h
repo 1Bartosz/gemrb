@@ -31,6 +31,7 @@
 #include "Game.h"
 #include "Inventory.h"
 #include "Palette.h"
+#include "Round5e.h" // IWD5E
 #include "Spellbook.h"
 
 #include "Audio/Playback.h"
@@ -511,6 +512,7 @@ public:
 	ArmorClass AC;
 	ToHitStats ToHit;
 	WeaponInfo weaponInfo[2] {};
+	Combat5e::RoundState round5e; // IWD5E: only used with 5eRules
 	int attackcount = 0; // how many attacks left in this round, must be public for cleave opcode
 	bool usedLeftHand = false; // which weaponInfo index was used in an attack last
 	int LastDamageType = 0;

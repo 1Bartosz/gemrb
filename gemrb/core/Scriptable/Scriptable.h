@@ -406,7 +406,8 @@ public:
 	bool TimerExpired(ieDword ID);
 	void StartTimer(ieDword ID, ieDword expiration);
 	String GetName() const;
-	bool AuraPolluted();
+	bool AuraPolluted(const ResRef& item = ResRef()); // IWD5E: the item, or the current spell without one
+	void PolluteAura(const ResRef& item = ResRef()); // IWD5E
 	unsigned int GetVisualRange() const;
 	ieDword GetLocal(const ieVariable& key, ieDword fallback) const;
 	virtual std::string dump() const = 0;

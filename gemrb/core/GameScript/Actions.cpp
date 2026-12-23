@@ -6892,7 +6892,7 @@ void GameScript::UseItem(Scriptable* Sender, Action* parameters)
 	}
 
 	// only one use per round; skip for our internal attack projectile
-	if (!(flags & UI_NOAURA) && act->AuraPolluted()) {
+	if (!(flags & UI_NOAURA) && act->AuraPolluted(itemres)) {
 		return;
 	}
 
@@ -6942,7 +6942,7 @@ void GameScript::UseItemPoint(Scriptable* Sender, Action* parameters)
 	}
 
 	// only one use per round; skip for our internal attack projectile
-	if (!(flags & UI_NOAURA) && act->AuraPolluted()) {
+	if (!(flags & UI_NOAURA) && act->AuraPolluted(itemres)) {
 		return;
 	}
 

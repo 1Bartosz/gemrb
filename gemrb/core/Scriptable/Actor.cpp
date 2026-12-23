@@ -4120,7 +4120,8 @@ void Actor::GetHit(int damage, bool killingBlow)
 		Effect* fx = EffectQueue::CreateEffect(fx_cure_sleep_ref, 0, 0, FX_DURATION_INSTANT_PERMANENT);
 		fxqueue.AddEffect(fx);
 	}
-	if (CheckSpellDisruption(damage)) {
+	// IWD5E: damage does not interrupt spells
+	if (!Combat5e::Enabled() && CheckSpellDisruption(damage)) {
 		InterruptCasting = true;
 	}
 }
@@ -6619,6 +6620,7 @@ void Actor::SetModalSpell(enum Modal state, const ResRef& spell)
 void Actor::AttackedBy(const Actor* attacker)
 {
 	AddTrigger(TriggerEntry(trigger_attackedby, attacker->GetGlobalID()));
+	if (Combat5e::Enabled()) Combat5e::EnsureRound(*this); // IWD5E: entering combat starts the round
 	if (attacker->GetStat(IE_EA) != EA_PC && Modified[IE_EA] != EA_PC) {
 		objects.LastAttacker = attacker->GetGlobalID();
 	}
@@ -7319,7 +7321,15 @@ void Actor::PerformAttack(ieDword gameTime)
 		game->PartyAttack = true;
 	}
 
-	if (!Timers.roundStart || (gameTime - Timers.roundStart > core->Time.attack_round_size)) { // the original didn't use a normal round
+	// IWD5E: the round has its own clock and one action
+	const bool rules5e = Combat5e::Enabled();
+	if (rules5e) {
+		if (Combat5e::NeedsAttackCount(*this)) InitRound(gameTime);
+		if (!Combat5e::CanAttack(*this)) {
+			Timers.lastAttack = gameTime;
+			return;
+		}
+	} else if (!Timers.roundStart || (gameTime - Timers.roundStart > core->Time.attack_round_size)) { // the original didn't use a normal round
 		// TODO: do we need cleverness for secondround here?
 		InitRound(gameTime);
 	}
@@ -7407,6 +7417,12 @@ void Actor::PerformAttack(ieDword gameTime)
 		PCStats->RegisterFavourite(weaponInfo[usedLeftHand].item->Name, FAV_WEAPON);
 	}
 
+	// IWD5E: initiative without weapon speed
+	if (rules5e && Timers.nextAttack == 0) {
+		Timers.nextAttack = Combat5e::FirstAttackTime(*this, attacksperround);
+		if (Timers.nextAttack > gameTime) return;
+	}
+
 	//if this is the first call of the round, we need to update next attack
 	if (Timers.nextAttack == 0) {
 		// initiative calculation (lucky 1d6-1 + item speed + speed stat + constant):
@@ -7438,6 +7454,11 @@ void Actor::PerformAttack(ieDword gameTime)
 	//in it, we only have to add the basic delta
 	attackcount--;
 	Timers.nextAttack += core->Time.round_size / attacksperround;
+	// IWD5E: evenly spread over the round
+	if (rules5e) {
+		Combat5e::UseAttack(*this);
+		Timers.nextAttack = Combat5e::NextAttackTime(*this, attacksperround - attackcount, attacksperround);
+	}
 	Timers.lastAttack = gameTime;
 
 	std::string buffer;
@@ -7869,6 +7890,8 @@ void Actor::LaunchAttackProjectile()
 
 void Actor::UpdateActorState()
 {
+	if (Combat5e::Enabled()) Combat5e::UpdateRound(*this); // IWD5E
+
 	if (InTrap) {
 		area->ClearTrap(this, InTrap - 1);
 	}
@@ -9491,7 +9514,7 @@ bool Actor::UseItemPoint(ieDword slot, int header, const Point& target, ieDword 
 	}
 
 	// only one potion/wand per round
-	if (!(flags & UI_NOAURA) && AuraPolluted()) {
+	if (!(flags & UI_NOAURA) && AuraPolluted(item->ItemResRef)) { // IWD5E: which item
 		return false;
 	}
 
@@ -9505,7 +9528,7 @@ bool Actor::UseItemPoint(ieDword slot, int header, const Point& target, ieDword 
 
 	if (!TryUsingMagicDevice(itm, header)) {
 		ChargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
-		AuraCooldown = core->Time.attack_round_size;
+		PolluteAura(itemRef); // IWD5E
 		return false;
 	}
 
@@ -9517,7 +9540,7 @@ bool Actor::UseItemPoint(ieDword slot, int header, const Point& target, ieDword 
 	Projectile* pro = itm->GetProjectile(this, header, target, slot, flags & UI_MISS);
 	ChargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
 	if (!(flags & UI_NOAURA)) {
-		AuraCooldown = core->Time.attack_round_size;
+		PolluteAura(itemRef); // IWD5E
 	}
 	ResetCommentTime();
 	if (pro) {
@@ -9825,14 +9848,15 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 		return false;
 	}
 
-	// only one potion per round; skip for our internal attack projectile
-	if (!(flags & UI_NOAURA) && AuraPolluted()) {
-		return false;
-	}
-
+	// IWD5E: moved up, the next check needs the item
 	CREItem* item = inventory.GetSlotItem(slot);
 	if (!item)
 		return false;
+
+	// only one potion per round; skip for our internal attack projectile
+	if (!(flags & UI_NOAURA) && AuraPolluted(item->ItemResRef)) {
+		return false;
+	}
 
 	ResRef itemRef = item->ItemResRef;
 	const Item* itm = gamedata->GetItem(itemRef);
@@ -9844,7 +9868,7 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 
 	if (!TryUsingMagicDevice(itm, header)) {
 		ChargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
-		AuraCooldown = core->Time.attack_round_size;
+		PolluteAura(itemRef); // IWD5E
 		return false;
 	}
 
@@ -9868,7 +9892,7 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 	ChargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
 
 	if (!(flags & UI_NOAURA)) {
-		AuraCooldown = core->Time.attack_round_size;
+		PolluteAura(itemRef); // IWD5E
 	}
 	ResetCommentTime();
 	if (!pro) {

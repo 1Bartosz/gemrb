@@ -40,6 +40,8 @@ namespace Combat5e {
 	};
 
 	bool Enabled();
+	// Rules5e::Condition bits, without Invisible: that one depends on the observer
+	unsigned int GetConditions(const Actor& actor);
 	int ProficiencyBonus(const Actor& actor);
 	Attack RollAttack(const Actor& attacker, const WeaponInfo& weapon, const Actor& target);
 

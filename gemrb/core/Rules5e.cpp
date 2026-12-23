@@ -77,6 +77,17 @@ namespace Rules5e {
 		return modifiers;
 	}
 
+	int InitiativeDelay(int first, int second, int bonus, bool advantage, bool disadvantage)
+	{
+		int die = SelectD20(first, second, disadvantage, advantage);
+		return std::min(std::max(die - 1 - bonus, 0), 10);
+	}
+
+	int AttackOffset(int delay, int index, int attacks, int roundSize)
+	{
+		return std::min(roundSize * (10 * index + delay) / (10 * attacks), roundSize - 1);
+	}
+
 	SaveOutcome ResolveSave(int d20, int bonus, int dc)
 	{
 		int total = d20 + bonus;

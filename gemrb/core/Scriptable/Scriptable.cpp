@@ -22,6 +22,7 @@
 #include "ie_stats.h"
 #include "strrefs.h"
 
+#include "Combat5e.h" // IWD5E
 #include "DialogHandler.h"
 #include "DisplayMessage.h"
 #include "Game.h"
@@ -1261,7 +1262,7 @@ int Scriptable::CastSpellPoint(const Point& target, bool deplete, bool instant, 
 		return -1;
 	}
 	if (!instant && !noInterrupt) {
-		AuraCooldown = core->Time.attack_round_size;
+		PolluteAura(); // IWD5E
 	}
 	if (!noInterrupt && !CanCast(SpellResRef)) {
 		SpellResRef.Reset();
@@ -1301,7 +1302,7 @@ int Scriptable::CastSpell(Scriptable* target, bool deplete, bool instant, bool n
 	assert(target);
 
 	if (!instant && !noInterrupt) {
-		AuraCooldown = core->Time.attack_round_size;
+		PolluteAura(); // IWD5E
 	}
 	if (!noInterrupt && !CanCast(SpellResRef)) {
 		SpellResRef.Reset();
@@ -1366,6 +1367,10 @@ int Scriptable::SpellCast(bool instant, Scriptable* target, int level)
 
 	// this is a guess which seems approximately right so far (same as in the bg2 manual, except that it may be a combat round instead)
 	int duration = (casting_time * core->Time.round_size) / 10;
+	// IWD5E: the moment comes from initiative, spells have no speed
+	if (actor && Combat5e::Enabled()) {
+		duration = instant ? 0 : Combat5e::CastingDelay(*actor, SpellResRef);
+	}
 	if (instant) {
 		duration = 0;
 	}
@@ -1612,8 +1617,14 @@ String Scriptable::GetName() const
 
 // aura pollution happens on cast or item use
 // aura cleansing automatically or magically
-bool Scriptable::AuraPolluted()
+bool Scriptable::AuraPolluted(const ResRef& item)
 {
+	// IWD5E: the action or bonus action of this round instead of a cooldown
+	if (Type == ST_ACTOR && Combat5e::Enabled()) {
+		Actor* user = static_cast<Actor*>(this);
+		return !Combat5e::IsAvailable(*user, item.IsEmpty() ? Combat5e::SpellCost(SpellResRef) : Combat5e::ItemCost(item));
+	}
+
 	if (Type != ST_ACTOR || AuraCooldown == 0) {
 		return false;
 	}
@@ -1628,6 +1639,20 @@ bool Scriptable::AuraPolluted()
 
 	// sorry, you'll have to recover first
 	return true;
+}
+
+// IWD5E: moved out of the callers
+void Scriptable::PolluteAura(const ResRef& item)
+{
+	Actor* user = Scriptable::As<Actor>(this);
+	if (!user || !Combat5e::Enabled()) {
+		AuraCooldown = core->Time.attack_round_size;
+	} else if (item.IsEmpty()) {
+		Combat5e::WarnUnconvertedSpell(*user, SpellResRef);
+		Combat5e::Use(*user, Combat5e::SpellCost(SpellResRef), "spell");
+	} else {
+		Combat5e::Use(*user, Combat5e::ItemCost(item), "item");
+	}
 }
 
 unsigned int Scriptable::GetVisualRange() const

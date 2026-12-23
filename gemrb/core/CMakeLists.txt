@@ -54,6 +54,7 @@ FILE(GLOB gemrb_core_LIB_SRCS
 	Region.cpp
 	ResourceDesc.cpp
 	ResourceManager.cpp
+	Round5e.cpp
 	Rules5e.cpp
 	SaveGameAREExtractor.cpp
 	SaveGameIterator.cpp

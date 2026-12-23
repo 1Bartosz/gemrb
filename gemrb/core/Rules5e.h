@@ -79,6 +79,11 @@ namespace Rules5e {
 
 	GEM_EXPORT AttackModifiers ConditionModifiers(unsigned int attacker, unsigned int target, bool within5Feet);
 
+	// tenths of a round until the first attack or spell, 0-10; the lower die is the better one
+	GEM_EXPORT int InitiativeDelay(int first, int second, int bonus, bool advantage, bool disadvantage);
+	// ticks from the start of the round, the attacks are spread evenly and never leave the round
+	GEM_EXPORT int AttackOffset(int delay, int index, int attacks, int roundSize);
+
 	struct SaveOutcome {
 		int total;
 		bool success;

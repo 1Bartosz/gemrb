@@ -101,6 +101,10 @@ static Fields EvaluateDefense(const std::string& function, const Fields& input)
 		return { { "advantage", to_string(int(modifiers.advantage)) },
 			 { "disadvantage", to_string(int(modifiers.disadvantage)) },
 			 { "autocrit", to_string(int(modifiers.autoCritical)) } };
+	} else if (function == "initiative") {
+		return { { "delay", to_string(Rules5e::InitiativeDelay(number("first"), number("second"), number("bonus"), number("advantage"), number("disadvantage"))) } };
+	} else if (function == "attack-offset") {
+		return { { "offset", to_string(Rules5e::AttackOffset(number("delay"), number("index"), number("attacks"), number("round"))) } };
 	} else if (function == "save") {
 		auto outcome = Rules5e::ResolveSave(number("d20"), number("bonus"), number("dc"));
 		return { { "total", to_string(outcome.total) }, { "result", outcome.success ? "success" : "fail" } };

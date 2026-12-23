@@ -221,14 +221,13 @@ namespace Combat5e {
 		displaymsg->DisplayStringName(std::move(message), GUIColors::WHITE, &attacker);
 	}
 
-	static unsigned int GetConditions(const Actor& actor, const Actor& other)
+	unsigned int GetConditions(const Actor& actor)
 	{
 		unsigned int conditions = 0;
 		ieDword state = actor.GetStat(IE_STATE_ID);
 		if (state & STATE_BLIND) conditions |= Rules5e::Blinded;
 		if (state & STATE_POISONED) conditions |= Rules5e::Poisoned;
 		if (state & (STATE_PETRIFIED | STATE_FROZEN)) conditions |= Rules5e::Petrified;
-		if (actor.IsInvisibleTo(&other, 3)) conditions |= Rules5e::Invisible;
 
 		// these overlap: stun, web and hold all set IE_HELD, sleep and web also STATE_HELPLESS
 		if (state & STATE_SLEEP) {
@@ -241,6 +240,11 @@ namespace Combat5e {
 			conditions |= Rules5e::Paralyzed;
 		}
 		return conditions;
+	}
+
+	static unsigned int GetConditions(const Actor& actor, const Actor& other)
+	{
+		return GetConditions(actor) | (actor.IsInvisibleTo(&other, 3) ? Rules5e::Invisible : 0);
 	}
 
 	static bool Within5Feet(const Actor& attacker, const WeaponInfo& weapon, const Actor& target)
@@ -320,8 +324,8 @@ namespace Combat5e {
 		const char* resultName = "miss";
 		if (result == Rules5e::AttackResult::Hit) resultName = "hit";
 		if (result == Rules5e::AttackResult::Critical) resultName = "crit";
-		Log(COMBAT, "5e", "attack actor={} target={} weapon={} d20={} adv={} first={} second={} ability={} prof={} item={} other={} total={} ac={} autocrit={} averted={} result={}",
-		    attacker.GetGlobalID(), target.GetGlobalID(), weapon.item->Name, roll.result, roll.advantage, roll.first, roll.second,
+		Log(COMBAT, "5e", "attack actor={} target={} time={} weapon={} d20={} adv={} first={} second={} ability={} prof={} item={} other={} total={} ac={} autocrit={} averted={} result={}",
+		    attacker.GetGlobalID(), target.GetGlobalID(), core->GetGame()->GameTime, weapon.item->Name, roll.result, roll.advantage, roll.first, roll.second,
 		    ability, proficiency, item, other, total, armorClass, int(modifiers.autoCritical), int(averted), resultName);
 		DisplayAttack(attacker, roll, total, armorClass, result);
 		if (result == Rules5e::AttackResult::Miss) return { result, 0 };
@@ -414,7 +418,7 @@ namespace Combat5e {
 			Log(COMBAT, "5e", "warn actor={} reason=resistance-not-converted value={}", target.GetGlobalID(), resistance);
 		}
 		int result = Rules5e::ApplyResistance(damage, resistance);
-		Log(COMBAT, "5e", "taken target={} type={} before={} resist={} after={}", target.GetGlobalID(), damageType, damage, resistance, result);
+		Log(COMBAT, "5e", "taken target={} time={} type={} before={} resist={} after={}", target.GetGlobalID(), core->GetGame()->GameTime, damageType, damage, resistance, result);
 		return result;
 	}
 
