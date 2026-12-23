@@ -149,6 +149,12 @@ namespace Rules5e {
 		return std::max(dice + bonus, 0);
 	}
 
+	bool HitFrameReached(unsigned int previous, unsigned int current, unsigned int hitFrame)
+	{
+		if (current == hitFrame) return true;
+		return previous < hitFrame && (current > hitFrame || current < previous);
+	}
+
 }
 
 }

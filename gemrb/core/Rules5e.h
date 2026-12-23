@@ -119,6 +119,9 @@ namespace Rules5e {
 	GEM_EXPORT int DamageDiceCount(int count, bool critical);
 	GEM_EXPORT int DamageTotal(int dice, int bonus);
 
+	// the animation follows the clock and can skip the frame of the blow, or even start again
+	GEM_EXPORT bool HitFrameReached(unsigned int previous, unsigned int current, unsigned int hitFrame);
+
 }
 
 }

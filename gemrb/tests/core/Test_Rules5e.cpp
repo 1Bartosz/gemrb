@@ -145,6 +145,18 @@ static Fields Evaluate(const std::string& function, const Fields& input)
 }
 
 // the cases live in the main IWD 5e repository (data/rules5e-cases.csv), shared with its simulator
+TEST(Rules5eTest, HitFrameReached)
+{
+	EXPECT_FALSE(Rules5e::HitFrameReached(0, 0, 8));
+	EXPECT_FALSE(Rules5e::HitFrameReached(3, 7, 8));
+	EXPECT_TRUE(Rules5e::HitFrameReached(7, 8, 8));
+	EXPECT_TRUE(Rules5e::HitFrameReached(8, 8, 8)); // first seen on it
+	EXPECT_TRUE(Rules5e::HitFrameReached(6, 10, 8)); // skipped
+	EXPECT_TRUE(Rules5e::HitFrameReached(7, 1, 8)); // skipped and started again
+	EXPECT_FALSE(Rules5e::HitFrameReached(9, 11, 8)); // the end of an earlier blow
+	EXPECT_FALSE(Rules5e::HitFrameReached(11, 2, 8));
+}
+
 TEST(Rules5eTest, SharedCases)
 {
 	const char* path = std::getenv("IWD5E_RULES_CASES");

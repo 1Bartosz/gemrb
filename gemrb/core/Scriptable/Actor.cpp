@@ -7858,6 +7858,15 @@ int Actor::HandleDamageTypeMods(int dmgType, Actor* attacker, int& damage, ieDwo
 	return resisted;
 }
 
+// IWD5E: moved out of UpdateActorState, UseItem needs it too
+void Actor::LaunchAttackProjectile()
+{
+	// IWD5E: a hit does not move to another target, there was no roll against its armor class
+	ieDword projectileTarget = Combat5e::Enabled() ? attackProjectileTarget : objects.LastTargetPersistent;
+	GetCurrentArea()->AddProjectile(attackProjectile, Pos, projectileTarget, false);
+	attackProjectile = nullptr;
+}
+
 void Actor::UpdateActorState()
 {
 	if (InTrap) {
@@ -7903,17 +7912,23 @@ void Actor::UpdateActorState()
 
 		//IN BG1 and BG2, this is at the ninth frame... (depends on the combat bitmap, which we don't handle yet)
 		// however some critters don't have that long animations (eg. squirrel 0xC400)
-		if ((frameCount > 8 && currentFrame == 8) || (frameCount <= 8 && currentFrame == frameCount / 2)) {
+		bool hitFrame = (frameCount > 8 && currentFrame == 8) || (frameCount <= 8 && currentFrame == frameCount / 2);
+		// IWD5E: every hit has to arrive, also when the game stutters and skips its frame
+		if (Combat5e::Enabled()) {
+			const Animation* animation = anim.empty() ? nullptr : anim[0].first;
+			unsigned int previousFrame = animation == attackAnimation ? attackFrame : currentFrame;
+			hitFrame = Rules5e::HitFrameReached(previousFrame, currentFrame, frameCount > 8 ? 8 : frameCount / 2);
+			attackAnimation = animation;
+			attackFrame = currentFrame;
+		}
+		if (hitFrame) {
 			// using LastTarget so multiattack actors do stop if scripts instruct them to
 			// LastTargetPersistent fixed the fact that you could get an "x: (critical) hit" combat message, but then
 			// no damage if the target was gone or reset. However at the same time it means we could continue
 			// attacking enemies when they turned neutral — which is worse
 			// but it's also needed for cleave and now the counter case above works with LastTargetPersistent as well,
 			// as ClearActions resets attackProjectile
-			// IWD5E: a hit does not move to another target, there was no roll against its armor class
-			ieDword projectileTarget = Combat5e::Enabled() ? attackProjectileTarget : objects.LastTargetPersistent;
-			GetCurrentArea()->AddProjectile(attackProjectile, Pos, projectileTarget, false);
-			attackProjectile = nullptr;
+			LaunchAttackProjectile();
 		}
 	}
 
@@ -9888,6 +9903,9 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 			// ignore timestop
 			pro->TFlags |= PTF_TIMELESS;
 		}
+		// IWD5E: the previous hit is still waiting for its frame: now or never
+		if (attackProjectile && Combat5e::Enabled()) LaunchAttackProjectile();
+		attackAnimation = nullptr; // IWD5E
 		attackProjectile = pro;
 		attackProjectileTarget = target->GetGlobalID(); // IWD5E
 		// check if critical hit needs a screenshake

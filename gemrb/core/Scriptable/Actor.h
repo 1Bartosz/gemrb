@@ -549,6 +549,9 @@ private:
 	char AttackStance = 0;
 	Projectile* attackProjectile = nullptr; // regular weapon payload projectile
 	ieDword attackProjectileTarget = 0; // IWD5E: the one that the attack was rolled against
+	const Animation* attackAnimation = nullptr; // IWD5E: only compared, the last one seen by UpdateActorState
+	unsigned int attackFrame = 0; // IWD5E: and its frame
+	void LaunchAttackProjectile(); // IWD5E
 	bool secondround = false; // true every second round of attack
 	int attacksperround = 0;
 
