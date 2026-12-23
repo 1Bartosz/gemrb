@@ -20,6 +20,8 @@
 
 #include "SDLSurfaceSprite2D.h"
 
+#include "EdgeBleed.h"
+#include "Interface.h"
 #include "SDLPixelIterator.h"
 #include "SDLVideo.h"
 
@@ -310,8 +312,39 @@ Holder<Sprite2D> SDLTextureSprite2D::copy() const
 	return Holder<Sprite2D>(new SDLTextureSprite2D(*this));
 }
 
+// IWD5E: enlarged sprites are filtered, so the colour key must not leak into their edges
+static SDL_Surface* SurfaceWithBledEdges(SDL_Surface* surface)
+{
+	SDL_Surface* bled = SDL_ConvertSurfaceFormat(surface, SDL_PIXELFORMAT_ARGB8888, 0);
+	if (bled) {
+		BleedEdgeColors(static_cast<uint32_t*>(bled->pixels), bled->w, bled->h, bled->pitch / 4);
+	}
+	return bled;
+}
+
 SDL_Texture* SDLTextureSprite2D::GetTexture(SDL_Renderer* renderer) const
 {
+	// IWD5E: enlarged sprites
+	if (core->config.RenderScale > 1 && format.HasColorKey && (texture == nullptr || staleTexture)) {
+		SDL_Surface* bled = SurfaceWithBledEdges(GetSurface());
+		if (bled) {
+			if (texture == nullptr) {
+				texture = SDL_CreateTextureFromSurface(renderer, bled);
+				SDL_QueryTexture(texture, &texFormat, nullptr, nullptr, nullptr);
+			} else if (texFormat == bled->format->format) {
+				SDL_UpdateTexture(texture, nullptr, bled->pixels, bled->pitch);
+			} else {
+				SDL_Surface* temp = SDL_ConvertSurfaceFormat(bled, texFormat, 0);
+				assert(temp);
+				SDL_UpdateTexture(texture, nullptr, temp->pixels, temp->pitch);
+				SDL_FreeSurface(temp);
+			}
+			SDL_FreeSurface(bled);
+			staleTexture = false;
+			return texture;
+		}
+	}
+
 	if (texture == nullptr) {
 		texture = SDL_CreateTextureFromSurface(renderer, GetSurface());
 		SDL_QueryTexture(texture, &texFormat, nullptr, nullptr, nullptr);
