@@ -25,6 +25,8 @@
 #include "Logging/Logging.h"
 #include "Video/Video.h"
 
+#include <algorithm>
+
 using namespace GemRB;
 
 #define BMP_HEADER_SIZE 54
@@ -53,7 +55,10 @@ bool BMPImporter::Import(DataStream* str)
 		return false;
 	}
 	str->ReadDword(FileSize);
-	str->Seek(4, GEM_CURRENT_POS);
+	// IWD5E: HD images carry their scale in the reserved bytes, which are 0 in game files
+	char reserved[4];
+	str->Read(reserved, 4);
+	pixelScale = strncmp(reserved, "HD", 2) == 0 ? std::max(1, ReadScaleMark(reserved + 2)) : 1;
 	str->ReadDword(DataOffset);
 
 	//BITMAPINFOHEADER
@@ -73,6 +78,10 @@ bool BMPImporter::Import(DataStream* str)
 	size.w = tmp;
 	str->ReadDword(tmp);
 	size.h = tmp;
+	if (size.w % pixelScale || size.h % pixelScale) { // IWD5E
+		Log(ERROR, "BMPImporter", "HD image size is not a multiple of {}: {}", pixelScale, str->filename);
+		return false;
+	}
 	str->ReadWord(Planes);
 	str->ReadWord(BitCount);
 	str->ReadDword(Compression);
@@ -256,6 +265,7 @@ Holder<Sprite2D> BMPImporter::GetSprite2D()
 		}
 	}
 
+	if (spr && pixelScale > 1) spr->SetPixelScale(pixelScale); // IWD5E: HD images
 	return spr;
 }
 
