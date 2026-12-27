@@ -338,7 +338,11 @@ void SDL20VideoDriver::SwapBuffers(VideoBuffers& buffers)
 
 	// IWD5E: development aid
 	if (!core->config.FrameDump.empty() && !buffers.empty()) {
-		DumpFrame(renderer, static_cast<SDLTextureVideoBuffer*>(buffers.front())->GetTexture(), core->config.FrameDump);
+		DumpFrame(renderer, screenSize.w, screenSize.h, core->config.RenderScale, core->config.FrameDump, [&]() {
+			for (auto buffer : buffers) {
+				buffer->RenderOnDisplay(renderer);
+			}
+		});
 	}
 
 	SDL_SetRenderTarget(renderer, NULL);

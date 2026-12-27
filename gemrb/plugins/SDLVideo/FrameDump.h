@@ -26,24 +26,30 @@
 
 namespace GemRB {
 
-/** Save every 30th frame of a render buffer in its full resolution, always to the same BMP file. */
-inline void DumpFrame(SDL_Renderer* renderer, SDL_Texture* buffer, const std::string& path)
+/** Save every 30th picture with all its windows in full resolution, always to the same BMP file. */
+template<typename Draw>
+void DumpFrame(SDL_Renderer* renderer, int width, int height, int scale, const std::string& path, const Draw& draw)
 {
 	static unsigned int frame = 0;
 	if (++frame % 30 != 0) return;
 
-	int w = 0;
-	int h = 0;
-	SDL_QueryTexture(buffer, nullptr, nullptr, &w, &h);
+	const int w = width * scale;
+	const int h = height * scale;
+	SDL_Texture* picture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, w, h);
 	SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormat(0, w, h, 24, SDL_PIXELFORMAT_BGR24);
-	if (!surface) return;
-
-	SDL_Texture* target = SDL_GetRenderTarget(renderer);
-	SDL_SetRenderTarget(renderer, buffer);
-	SDL_RenderReadPixels(renderer, nullptr, SDL_PIXELFORMAT_BGR24, surface->pixels, surface->pitch);
-	SDL_SetRenderTarget(renderer, target);
-	SDL_SaveBMP(surface, path.c_str());
+	if (picture && surface) {
+		SDL_Texture* target = SDL_GetRenderTarget(renderer);
+		SDL_SetRenderTarget(renderer, picture);
+		SDL_RenderSetScale(renderer, float(scale), float(scale));
+		SDL_SetRenderDrawColor(renderer, 0, 0, 0, SDL_ALPHA_OPAQUE);
+		SDL_RenderClear(renderer);
+		draw();
+		SDL_RenderReadPixels(renderer, nullptr, SDL_PIXELFORMAT_BGR24, surface->pixels, surface->pitch);
+		SDL_SetRenderTarget(renderer, target);
+		SDL_SaveBMP(surface, path.c_str());
+	}
 	SDL_FreeSurface(surface);
+	SDL_DestroyTexture(picture);
 }
 
 }
