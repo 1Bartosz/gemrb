@@ -43,10 +43,13 @@ static void BlitGlyphToCanvas(const Glyph& glyph, const Point& p,
 
 	// find the origin and clip to it.
 	// only worry about origin < 0.
-	Point blitPoint = p + glyph.pos;
-	Size srcSize = glyph.size;
+	// IWD5E: the canvas has the pixel scale of the glyph, its size and the point are in game pixels
+	const int scale = glyph.pixelScale;
+	const Size canvasSize(size.w * scale, size.h * scale);
+	Point blitPoint((p.x + glyph.pos.x) * scale, (p.y + glyph.pos.y) * scale);
+	Size srcSize(glyph.size.w * scale, glyph.size.h * scale);
 	if (blitPoint.y < 0) {
-		int offset = -blitPoint.y * glyph.size.w;
+		int offset = -blitPoint.y * glyph.size.w * scale;
 		src += offset * glyph.bytesPerPx;
 		srcSize.h -= offset;
 		blitPoint.y = 0;
@@ -57,33 +60,35 @@ static void BlitGlyphToCanvas(const Glyph& glyph, const Point& p,
 		srcSize.w -= offset;
 		blitPoint.x = 0;
 	}
-	ieByte* dest = canvas + ((size.w * blitPoint.y) + blitPoint.x) * glyph.bytesPerPx;
+	ieByte* dest = canvas + ((canvasSize.w * blitPoint.y) + blitPoint.x) * glyph.bytesPerPx;
 	assert(src >= glyph.pixels);
 	assert(dest >= canvas);
 	// copy the glyph to the canvas
 	for (int row = 0; row < srcSize.h; row++) {
-		if (dest + srcSize.w * glyph.bytesPerPx > canvas + (size.w * size.h * glyph.bytesPerPx)) {
+		if (dest + srcSize.w * glyph.bytesPerPx > canvas + (canvasSize.w * canvasSize.h * glyph.bytesPerPx)) {
 			break;
 		}
 
 		memcpy(dest, src, size_t(srcSize.w) * glyph.bytesPerPx);
-		dest += size.w * glyph.bytesPerPx;
+		dest += canvasSize.w * glyph.bytesPerPx;
 		src += glyph.pitch * glyph.bytesPerPx;
 	}
 }
 
-Font::GlyphAtlasPage::GlyphAtlasPage(Size pageSize, Font* font)
-	: SpriteSheet<ieWord>(), font(font)
+Font::GlyphAtlasPage::GlyphAtlasPage(Size pageSize, Font* font, int pixelScale)
+	: SpriteSheet<ieWord>(), font(font), pixelScale(pixelScale)
 {
 	SheetRegion.w = pageSize.w;
 	SheetRegion.h = pageSize.h;
 
-	pageData = (ieByte*) calloc(pageSize.h, pageSize.w * (font->palette ? 1 : 4));
+	pageData = (ieByte*) calloc(pageSize.h * pixelScale, pageSize.w * pixelScale * (font->palette ? 1 : 4));
 }
 
 bool Font::GlyphAtlasPage::AddGlyph(ieWord chr, const Glyph& g)
 {
 	assert(glyphs.find(chr) == glyphs.end());
+	assert(g.pixelScale == pixelScale);
+	const int area = pixelScale * pixelScale; // IWD5E: stored pixels per game pixel
 	int newX = pageXPos + g.size.w;
 	if (newX > SheetRegion.w) {
 		return false;
@@ -94,13 +99,13 @@ bool Font::GlyphAtlasPage::AddGlyph(ieWord chr, const Glyph& g)
 		// must grow to accommodate this glyph
 		if (Sheet) {
 			// if we already have a sheet we need to destroy it before we can add more glyphs
-			pageData = (ieByte*) calloc(SheetRegion.w, size_t(glyphH) * g.bytesPerPx);
+			pageData = (ieByte*) calloc(SheetRegion.w * area, size_t(glyphH) * g.bytesPerPx);
 			const ieByte* pixels = static_cast<const ieByte*>(Sheet->LockSprite());
-			std::copy(pixels, pixels + (Sheet->Frame.w * Sheet->Frame.h) * g.bytesPerPx, pageData);
+			std::copy(pixels, pixels + (Sheet->Frame.w * Sheet->Frame.h) * area * g.bytesPerPx, pageData);
 			Sheet->UnlockSprite();
 			Sheet = nullptr;
 		} else {
-			pageData = (ieByte*) realloc(pageData, size_t(SheetRegion.w * glyphH) * g.bytesPerPx);
+			pageData = (ieByte*) realloc(pageData, size_t(SheetRegion.w * glyphH) * area * g.bytesPerPx);
 		}
 
 		assert(pageData);
@@ -115,8 +120,8 @@ bool Font::GlyphAtlasPage::AddGlyph(ieWord chr, const Glyph& g)
 	BlitGlyphToCanvas(g, Point(pageXPos - g.pos.x, (g.pos.y < 0) ? -g.pos.y : 0), pageData, SheetRegion.size);
 	MapSheetSegment(chr, Region(pageXPos, (g.pos.y < 0) ? 0 : g.pos.y, g.size.w, g.size.h));
 	// make the non-temporary glyph from our own data
-	const ieByte* pageLoc = pageData + pageXPos;
-	glyphs.emplace(chr, Glyph(g.size, g.pos, pageLoc, SheetRegion.w, g.bytesPerPx));
+	const ieByte* pageLoc = pageData + pageXPos * pixelScale;
+	glyphs.emplace(chr, Glyph(g.size, g.pos, pageLoc, SheetRegion.w * pixelScale, g.bytesPerPx, pixelScale));
 
 	pageXPos = newX;
 
@@ -146,7 +151,10 @@ void Font::GlyphAtlasPage::Draw(ieWord chr, const Region& dest, const PrintColor
 			fmt = PixelFormat::Paletted8Bit(font->palette, true, 0);
 		}
 
-		Sheet = VideoDriver->CreateSprite(SheetRegion, pageData, fmt);
+		// IWD5E: the sheet region is in game pixels
+		const Region pixelRegion(SheetRegion.origin, Size(SheetRegion.w * pixelScale, SheetRegion.h * pixelScale));
+		Sheet = VideoDriver->CreateSprite(pixelRegion, pageData, fmt);
+		if (pixelScale > 1) Sheet->SetPixelScale(pixelScale);
 		// FIXME: allow inverting non-paletted fonts (see #2224)
 		if (font->background && font->palette) {
 			invertedSheet = Sheet->copy();
@@ -222,12 +230,12 @@ const Glyph& Font::CreateGlyphForCharSprite(ieWord chr, const Holder<Sprite2D>& 
 	// FIXME: should we adjust for spr->Frame.x too?
 	Point pos(0, Baseline - spr->Frame.y);
 
-	Glyph tmp = Glyph(size, pos, (ieByte*) spr->LockSprite(), spr->Frame.w, spr->GetPalette() ? 1 : 4);
+	Glyph tmp = Glyph(size, pos, (ieByte*) spr->LockSprite(), spr->PixelSize().w, spr->GetPalette() ? 1 : 4, spr->pixelScale);
 	spr->UnlockSprite(); // FIXME: this is assuming it is ok to hang onto to pixel buffer returned from LockSprite()
 	// adjust the location for the glyph
 	if (!CurrentAtlasPage || !CurrentAtlasPage->AddGlyph(chr, tmp)) {
 		// page is full, make a new one
-		CurrentAtlasPage = new GlyphAtlasPage(Size(1024, LineHeight), this);
+		CurrentAtlasPage = new GlyphAtlasPage(Size(1024, LineHeight), this, spr->pixelScale);
 		Atlas.push_back(CurrentAtlasPage);
 		bool ok = CurrentAtlasPage->AddGlyph(chr, tmp);
 		assert(ok);
