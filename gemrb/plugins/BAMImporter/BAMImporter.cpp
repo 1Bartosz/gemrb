@@ -27,6 +27,7 @@
 #include "ImageMgr.h"
 #include "Palette.h"
 
+#include "Logging/Logging.h"
 #include "Streams/DataStream.h"
 #include "Video/RLE.h"
 #include "Video/Video.h"
@@ -46,8 +47,12 @@ bool BAMImporter::Import(DataStream* str)
 	}
 
 	version = BAMVersion::V1;
+	pixelScale = 1;
 	if (strncmp(Signature, "BAM V2  ", 8) == 0) {
 		version = BAMVersion::V2;
+	} else if (strncmp(Signature, "BAM V1x", 7) == 0 && Signature[7] >= '2' && Signature[7] <= '4') {
+		// IWD5E: HD animation, a V1 file with all frame sizes and centers multiplied by the last digit
+		pixelScale = Signature[7] - '0';
 	} else if (strncmp(Signature, "BAM V1  ", 8) != 0) {
 		return false;
 	}
@@ -98,6 +103,10 @@ bool BAMImporter::Import(DataStream* str)
 		if (version == BAMVersion::V1) {
 			ieDword offset;
 			str->ReadScalar(offset);
+			if (frame.bounds.w % pixelScale || frame.bounds.h % pixelScale) { // IWD5E
+				Log(ERROR, "BAMImporter", "HD frame size is not a multiple of {}: {}", pixelScale, str->filename);
+				return false;
+			}
 			frame.RLE = (offset & 0x80000000) == 0;
 			frame.location.dataOffset = offset & 0x7FFFFFFF;
 			DataStart = std::min(DataStart, frame.location.dataOffset);
@@ -175,6 +184,7 @@ Holder<Sprite2D> BAMImporter::GetFrameInternal(const FrameEntry& frameInfo, bool
 		spr = VideoDriver->CreateSprite(rgn, pixels, fmt);
 	}
 
+	if (pixelScale > 1) spr->SetPixelScale(pixelScale); // IWD5E: HD animations
 	return spr;
 }
 

@@ -9653,6 +9653,7 @@ PyDoc_STRVAR(GemRB_GetSystemVariable__doc,
     * SV_GAMEPATH = 3 - game path\n\
     * SV_TOUCH = 4 - are we using touch input mode?\n\
     * SV_SAVEPATH = 5 - path to the parent of save/mpsave/bpsave dir\n\
+    * SV_RENDERSCALE = 6 - device pixels per game pixel\n\
 \n\
 **Return value:** -1 if the index is invalid, otherwise the requested value.\n\
 \n\
@@ -9682,6 +9683,9 @@ static PyObject* GemRB_GetSystemVariable(PyObject* /*self*/, PyObject* args)
 			break;
 		case SV_SAVEPATH:
 			path = core->config.SavePath;
+			break;
+		case SV_RENDERSCALE: // IWD5E: lets scripts limit changes to HD mode
+			value = core->config.RenderScale;
 			break;
 		default:
 			value = -1;

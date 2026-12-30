@@ -97,6 +97,7 @@ struct CoreSettings {
 	int Width = 640;
 	int Height = 480;
 	int Bpp = 32;
+	int RenderScale = 1; // IWD5E: device pixels per game pixel in display buffers, 1 = upstream behaviour
 	bool DrawFPS = false;
 	int CapFPS = 0;
 	bool FullScreen = false;
@@ -124,6 +125,7 @@ struct CoreSettings {
 	int TouchInput = -1;
 	std::string SystemEncoding = "UTF-8";
 	std::string ScaleQuality = "best";
+	std::string FrameDump; // IWD5E: development aid, a BMP file for full resolution frames
 
 	variables_t vars;
 };

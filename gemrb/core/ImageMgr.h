@@ -52,7 +52,8 @@ public:
 	 */
 	virtual int GetPalette(int colors, Palette& pal);
 
-	Size GetSize() const { return size; }
+	Size GetSize() const { return Size(size.w / pixelScale, size.h / pixelScale); } // IWD5E: in game pixels
+	int GetPixelScale() const { return pixelScale; } // IWD5E: HD images
 
 	/**
 	 * Returns a \ref ImageFactory for the current image.
@@ -62,7 +63,11 @@ public:
 	std::shared_ptr<ImageFactory> GetImageFactory(const ResRef& ref);
 
 protected:
-	Size size;
+	// IWD5E: HD images, reads the digit of a scale mark like "x2" and returns 0 if there is none
+	static int ReadScaleMark(const char* mark) { return mark[0] == 'x' && mark[1] >= '2' && mark[1] <= '4' ? mark[1] - '0' : 0; }
+
+	Size size; // in stored pixels
+	int pixelScale = 1; // IWD5E: HD images, stored pixels per game pixel
 };
 
 }

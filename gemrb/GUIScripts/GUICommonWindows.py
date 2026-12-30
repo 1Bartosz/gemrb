@@ -26,6 +26,7 @@ from GUIDefines import *
 from ie_stats import *
 from ie_restype import RES_2DA
 from Clock import UpdateClock, CreateClockButton
+import BarSides # IWD5E
 import GameCheck
 import GUICommon
 import CommonTables
@@ -480,6 +481,7 @@ def TopWindowClosed(window):
 	if not CommonWindow.IsGameGUIHidden() and GemRB.GetView ("ACTWIN") and not (GameCheck.IsIWD2() or GameCheck.IsPST()):
 		GemRB.GetView ("ACTWIN").SetVisible (True)
 		GemRB.GetView ("MSGWIN").SetVisible(True)
+		BarSides.SetVisible (True) # IWD5E
 
 	SetSelectionChangeHandler (None)
 	SelectionChanged()
@@ -534,6 +536,7 @@ def CreateTopWinLoader(id, pack, loader, initer = None, selectionHandler = None,
 				# hide some windows to declutter higher resolutions and avoid unwanted interaction
 				GemRB.GetView ("ACTWIN").SetVisible(False)
 				GemRB.GetView ("MSGWIN").SetVisible(False)
+				BarSides.SetVisible (False) # IWD5E
 
 		return window
 	

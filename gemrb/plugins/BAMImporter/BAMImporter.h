@@ -74,6 +74,7 @@ private:
 	std::vector<CycleEntry> cycles;
 	Holder<Palette> palette;
 	ieByte CompressedColorIndex = 0;
+	int pixelScale = 1; // IWD5E: HD animations
 	ieDword FLTOffset = 0;
 	ieDword CyclesOffset = 0;
 	ieDword FramesOffset = 0;

@@ -68,9 +68,11 @@ struct Glyph {
 	const ieWord pitch;
 	const ieByte* pixels;
 	const uint8_t bytesPerPx;
+	// IWD5E: stored pixels per game pixel; size and pos are in game pixels, pitch in stored ones
+	const int pixelScale;
 
-	Glyph(const Size& size, Point pos, const ieByte* pixels, ieWord pitch, uint8_t bpp)
-		: size(size), pos(pos), pitch(pitch), pixels(pixels), bytesPerPx(bpp) {};
+	Glyph(const Size& size, Point pos, const ieByte* pixels, ieWord pitch, uint8_t bpp, int scale = 1)
+		: size(size), pos(pos), pitch(pitch), pixels(pixels), bytesPerPx(bpp), pixelScale(scale) {};
 };
 
 /**
@@ -117,10 +119,11 @@ private:
 		ieByte* pageData = nullptr; // current raw page being built
 		int pageXPos = 0; // current position on building page
 		Font* font = nullptr;
+		const int pixelScale; // IWD5E: shared by all glyphs of the page
 		Holder<Sprite2D> invertedSheet;
 
 	public:
-		GlyphAtlasPage(Size pageSize, Font* font);
+		GlyphAtlasPage(Size pageSize, Font* font, int pixelScale = 1);
 		GlyphAtlasPage(const GlyphAtlasPage&) = delete;
 		GlyphAtlasPage& operator=(const GlyphAtlasPage&) = delete;
 		~GlyphAtlasPage() override

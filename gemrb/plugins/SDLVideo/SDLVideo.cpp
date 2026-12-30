@@ -458,6 +458,11 @@ void SDLVideoDriver::BlitSpriteClipped(const Holder<Sprite2D>& spr, Region src, 
 #if SDL_VERSION_ATLEAST(1, 3, 0)
 	dclipped = dst;
 	src = originalSrc;
+	// IWD5E: HD textures
+	src.x *= spr->pixelScale;
+	src.y *= spr->pixelScale;
+	src.w *= spr->pixelScale;
+	src.h *= spr->pixelScale;
 #endif
 
 	if (spr->renderFlags & BlitFlags::MIRRORX) {

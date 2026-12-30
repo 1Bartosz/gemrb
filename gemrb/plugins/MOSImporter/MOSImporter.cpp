@@ -22,6 +22,7 @@
 
 #include "GameData.h"
 
+#include "Logging/Logging.h"
 #include "Video/Video.h"
 
 using namespace GemRB;
@@ -38,8 +39,12 @@ bool MOSImporter::Import(DataStream* str)
 		str->Read(Signature, 8);
 	}
 
+	pixelScale = 1;
 	if (strncmp(Signature, "MOS V2  ", 8) == 0) {
 		version = MOSVersion::V2;
+	} else if (strncmp(Signature, "MOS V1", 6) == 0 && ReadScaleMark(Signature + 6)) {
+		// IWD5E: HD image, a V1 file with its size multiplied by the last digit
+		pixelScale = ReadScaleMark(Signature + 6);
 	} else if (strncmp(Signature, "MOS V1  ", 8) != 0) {
 		return false;
 	}
@@ -50,6 +55,10 @@ bool MOSImporter::Import(DataStream* str)
 		str->ReadWord(Rows);
 		str->ReadDword(layout.v1.BlockSize);
 		str->ReadDword(layout.v1.PalOffset);
+		if (size.w % pixelScale || size.h % pixelScale) { // IWD5E
+			Log(ERROR, "MOSImporter", "HD image size is not a multiple of {}: {}", pixelScale, str->filename);
+			return false;
+		}
 	} else {
 		str->ReadScalar<int, ieDword>(size.w);
 		str->ReadScalar<int, ieDword>(size.h);
@@ -184,7 +193,9 @@ Holder<Sprite2D> MOSImporter::GetSprite2Dv1()
 	fmt.HasColorKey = true;
 	fmt.ColorKey = green_mask;
 
-	return VideoDriver->CreateSprite(Region(0, 0, size.w, size.h), pixels, fmt);
+	auto spr = VideoDriver->CreateSprite(Region(0, 0, size.w, size.h), pixels, fmt);
+	if (pixelScale > 1) spr->SetPixelScale(pixelScale); // IWD5E: HD images
+	return spr;
 }
 
 #include "plugindef.h"
