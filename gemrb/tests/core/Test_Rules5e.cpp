@@ -120,6 +120,15 @@ static Fields EvaluateDefense(const std::string& function, const Fields& input)
 		int level = number("level");
 		return { { "penalty", to_string(Rules5e::ExhaustionPenalty(level)) },
 			 { "scale", to_string(Rules5e::ExhaustedWalkScale(number("scale"), level)) } };
+	} else if (function == "bloodied") {
+		return { { "bloodied", to_string(int(Rules5e::IsBloodied(number("hp"), number("max")))) } };
+	} else if (function == "death-save") {
+		auto save = Rules5e::ResolveDeathSave(number("d20"), number("modifier"));
+		return { { "ok", to_string(save.successes) }, { "bad", to_string(save.failures) }, { "recovers", to_string(int(save.recovers)) } };
+	} else if (function == "death-hit") {
+		return { { "bad", to_string(Rules5e::FailuresFromDamage(number("critical"))) } };
+	} else if (function == "massive-damage") {
+		return { { "dead", to_string(int(Rules5e::IsMassiveDamage(number("hp"), number("damage"), number("max")))) } };
 	} else if (function == "concentration-dc") {
 		return { { "dc", to_string(Rules5e::ConcentrationDC(number("damage"))) } };
 	} else if (function == "temporary-hp") {

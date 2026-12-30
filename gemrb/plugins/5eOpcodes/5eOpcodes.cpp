@@ -104,6 +104,19 @@ static int fx_spell_attack(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	return FX_NOT_APPLIED;
 }
 
+// 0x165 5e:Regeneration, parameter1: hit points per round, parameter2: damage types that stop it
+static int fx_regeneration(Scriptable* /*Owner*/, Actor* target, Effect* /*fx*/)
+{
+	return target ? FX_APPLIED : FX_NOT_APPLIED;
+}
+
+// 0x168 5e:Stabilize, parameter1: DC of the caster's Medicine check, 0: no check
+static int fx_stabilize(Scriptable* /*Owner*/, Actor* target, Effect* fx)
+{
+	if (target) Combat5e::TryStabilize(*target, Scriptable::As<const Actor>(GetCasterObject()), static_cast<int>(fx->Parameter1));
+	return FX_NOT_APPLIED;
+}
+
 // 0x166 5e:Resistance, parameter1: Rules5e::Resistance, parameter2: bit of the damage type
 static int fx_resistance(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
@@ -126,6 +139,8 @@ static EffectDesc effectnames[] = {
 	EffectDesc("5e:TemporaryHP", fx_temporary_hp, EFFECT_DICED, -1),
 	EffectDesc("5e:SpellAttack", fx_spell_attack, 0, -1),
 	EffectDesc("5e:Resistance", fx_resistance, 0, -1),
+	EffectDesc("5e:Regeneration", fx_regeneration, 0, -1),
+	EffectDesc("5e:Stabilize", fx_stabilize, 0, -1),
 	EffectDesc("5e:Exhaustion", fx_exhaustion, 0, -1),
 	EffectDesc(nullptr, nullptr, 0, 0)
 };

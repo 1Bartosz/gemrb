@@ -66,6 +66,10 @@ def SetupDamageInfo (Button):
 		band = 4
 		color = {'r' : 255, 'g' : 0, 'b' : 0}  # red
 
+	# IWD5E: half of the hit points or less is the condition Bloodied
+	if GemRB.GetVar ("5eRules") and ratio <= 0.50:
+		color = {'r' : 255, 'g' : 0, 'b' : 0}
+
 	if GemRB.GetVar("Old Portrait Health") or not GameCheck.IsIWD2():
 		# draw the blood overlay
 		if hp >= 1 and not (state & STATE_DEAD):

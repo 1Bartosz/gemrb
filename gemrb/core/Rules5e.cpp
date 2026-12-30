@@ -204,6 +204,29 @@ namespace Rules5e {
 		return std::max(dice + bonus, 0);
 	}
 
+	bool IsBloodied(int hitPoints, int maximum)
+	{
+		return hitPoints * 2 <= maximum;
+	}
+
+	DeathSave ResolveDeathSave(int d20, int modifier)
+	{
+		if (d20 == 20) return { 0, 0, true };
+		if (d20 == 1) return { 0, 2, false };
+		if (d20 + modifier >= 10) return { 1, 0, false };
+		return { 0, 1, false };
+	}
+
+	int FailuresFromDamage(bool critical)
+	{
+		return critical ? 2 : 1;
+	}
+
+	bool IsMassiveDamage(int hitPoints, int damage, int maximum)
+	{
+		return damage - std::max(hitPoints, 0) >= maximum;
+	}
+
 	int ConcentrationDC(int damage)
 	{
 		return std::min(std::max(damage / 2, 10), 30);

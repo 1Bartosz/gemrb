@@ -743,8 +743,11 @@ int EffectQueue::AddAllEffects(Actor* target, const Point& destination)
 		//this is to simulate iwd2's on the fly spell resistance
 
 		Effect* added = new Effect(fx);
-		if (critical) Combat5e::DoubleDamageDice(*added); // IWD5E
+		// IWD5E
+		if (critical) Combat5e::DoubleDamageDice(*added);
+		Combat5e::SetCriticalDamage(critical);
 		int tmp = AddEffect(added, Owner, target, destination);
+		Combat5e::SetCriticalDamage(false); // IWD5E
 		if (Combat5e::Enabled() && Combat5e::TakeSpellCritical()) critical = true; // IWD5E
 		//lets try without Owner, any crash?
 		//If yes, then try to fix the individual effect

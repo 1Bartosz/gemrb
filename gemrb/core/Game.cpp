@@ -1589,7 +1589,7 @@ bool Game::EveryoneDead() const
 	}
 	//protagonist == 2
 	for (const auto& pc : PCs) {
-		if (!(pc->GetStat(IE_STATE_ID) & STATE_NOSAVE)) {
+		if (!(pc->GetStat(IE_STATE_ID) & STATE_NOSAVE) && !Combat5e::IsDown(*pc)) { // IWD5E: who could help?
 			return false;
 		}
 	}

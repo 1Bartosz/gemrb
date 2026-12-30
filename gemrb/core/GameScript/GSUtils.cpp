@@ -1569,6 +1569,15 @@ void AttackCore(Scriptable* Sender, Scriptable* target, int flags)
 		}
 	}
 
+	// IWD5E: enemies do not finish off the fallen while somebody else is standing
+	if (tar) {
+		Actor* other = Combat5e::FindOtherTarget(*attacker, *tar);
+		if (other) {
+			target = other;
+			tar = other;
+		}
+	}
+
 	// IWD5E: the charmed cannot attack the charmer
 	if (Combat5e::ForbidsAttack(*attacker, target)) {
 		attacker->StopAttack();

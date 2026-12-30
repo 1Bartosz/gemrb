@@ -1600,6 +1600,7 @@ void Interface::LoadGemRBINI()
 	}
 
 	// IWD5E: refuse a mix of rule sets
+	if (HasFeature(GFFlags::RULES_5E)) GetDictionary().Set("5eRules", 1); // IWD5E: for the GUI scripts
 	if (HasFeature(GFFlags::RULES_5E) && (HasFeature(GFFlags::REVERSE_TOHIT) || HasFeature(GFFlags::RULES_3ED))) {
 		ThrowException("gemrb.ini: 5eRules needs ReverseToHit=0 and 3EdRules=0");
 	}

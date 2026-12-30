@@ -78,12 +78,17 @@ namespace Combat5e {
 	{
 		ieDword now = Now();
 		ieDword start = actor.round5e.start;
-		if (start && now >= start + RoundSize()) RollRepeatedSaves(actor);
+		bool ended = start && now >= start + RoundSize();
+		if (ended) {
+			RollRepeatedSaves(actor);
+			EndHealthRound(actor);
+		}
 		if (!start || now < start || now - start >= 2 * RoundSize()) {
 			StartRound(actor, now);
 		} else if (now - start >= RoundSize()) {
 			StartRound(actor, start + RoundSize());
 		}
+		if (ended) StartHealthRound(actor);
 	}
 
 	void UpdateRound(Actor& actor)
@@ -91,8 +96,9 @@ namespace Combat5e {
 		ieDword start = actor.round5e.start;
 		if (!start || (Now() >= start && Now() - start < RoundSize())) return;
 
-		bool needed = core->GetGame()->AnyPCInCombat() || HasRepeatedSaves(actor);
-		if (needed && !(actor.GetStat(IE_STATE_ID) & STATE_DEAD)) {
+		bool needed = core->GetGame()->AnyPCInCombat() || HasRepeatedSaves(actor) || HasHealthRounds(actor);
+		bool dead = actor.GetStat(IE_STATE_ID) & STATE_DEAD || actor.GetInternalFlag() & IF_REALLYDIED;
+		if (needed && !dead) {
 			EnsureRound(actor);
 		} else {
 			actor.round5e = RoundState();

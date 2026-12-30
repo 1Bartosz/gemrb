@@ -96,6 +96,22 @@ namespace Rules5e {
 	// ability: 0-5 = str, dex, con, int, wis, cha
 	GEM_EXPORT SaveModifiers ConditionSaveModifiers(unsigned int conditions, int ability);
 
+	GEM_EXPORT bool IsBloodied(int hitPoints, int maximum);
+
+	struct DeathSave {
+		int successes;
+		int failures;
+		bool recovers; // with 1 hit point
+	};
+
+	// modifier: exhaustion, the only thing that changes this roll
+	GEM_EXPORT DeathSave ResolveDeathSave(int d20, int modifier);
+	// three of them stabilize or kill
+	constexpr int DEATH_SAVES = 3;
+	GEM_EXPORT int FailuresFromDamage(bool critical);
+	// damage that is left after losing the last hit point
+	GEM_EXPORT bool IsMassiveDamage(int hitPoints, int damage, int maximum);
+
 	// exhaustion has the levels 0-6
 	constexpr int DeadlyExhaustion = 6;
 	// subtracted from every d20 roll

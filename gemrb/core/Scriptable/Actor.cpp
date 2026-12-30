@@ -1162,7 +1162,9 @@ static void pcf_hitpoint(Actor* actor, ieDword oldValue, ieDword hp)
 	if (minhp && (signed) hp < minhp) {
 		hp = minhp;
 	}
-	if ((signed) hp <= 0) {
+	if ((signed) hp <= 0 && Combat5e::SurvivesZero(*actor)) { // IWD5E: unconscious instead of dead
+		hp = 0;
+	} else if ((signed) hp <= 0) {
 		actor->Die(NULL);
 	} else {
 		// in testing it popped up somewhere between 39% and 25.3% (single run) -> 1/3
@@ -2742,6 +2744,7 @@ void Actor::RefreshEffects(bool first, const stats_t& previous)
 	}
 
 	fxqueue.ApplyAllEffects(this);
+	if (Combat5e::IsDown(*this)) Modified[IE_STATE_ID] |= STATE_SLEEP | STATE_HELPLESS; // IWD5E
 
 	const Game* game = core->GetGame();
 	if (previous[IE_PUPPETID]) {
@@ -2981,7 +2984,7 @@ void Actor::RefreshHP()
 
 	// temporary con bonuses also modify current HP; this can kill! (EE behavior)
 	// but skip on game load, while old bonuses are still re-applied
-	if (!(BaseStats[IE_STATE_ID] & STATE_DEAD) && Timers.checkHP != 2 && bonus != Timers.lastConBonus) {
+	if (!(BaseStats[IE_STATE_ID] & STATE_DEAD) && Timers.checkHP != 2 && bonus != Timers.lastConBonus && !Combat5e::IsDown(*this)) { // IWD5E: that is no healing
 		BaseStats[IE_HITPOINTS] += bonus - Timers.lastConBonus;
 	}
 	Timers.lastConBonus = bonus;
@@ -3082,6 +3085,7 @@ void Actor::RefreshPCStats()
 
 	// regenerate actors with high enough constitution
 	int rate = GetConHealAmount();
+	if (Combat5e::IsDown(*this)) rate = 0; // IWD5E: nor this
 	if (rate && !(game->GameTime % rate)) {
 		NewBase(IE_HITPOINTS, 1, MOD_ADDITIVE);
 		if (core->HasFeature(GFFlags::ONSCREEN_TEXT) && InParty && Modified[IE_HITPOINTS] < Modified[IE_MAXHITPOINTS]) {
@@ -4301,6 +4305,7 @@ int Actor::Damage(int damage, int damagetype, Scriptable* hitter, int modtype, i
 		return 0;
 	}
 
+	const bool critical5e = critical & UI_CRITICAL; // IWD5E
 	// only pst has special crits and they share the same storage
 	if (!pstflags) critical = 0;
 	if (!core->HasFeature(GFFlags::HAS_EE_EFFECTS)) specialFlags = 0;
@@ -4522,6 +4527,7 @@ int Actor::Damage(int damage, int damagetype, Scriptable* hitter, int modtype, i
 	// can be negative if we're healing on 100%+ resistance
 	// do this after GetHit, so VB_HURT isn't overridden by VB_DAMAGE, just (dis)played later
 	if (damage != 0) {
+		Combat5e::LoseHitPoints(*this, damage, damagetype, critical5e, hitter); // IWD5E: at 0 it is a failed death save
 		SetBase(IE_HITPOINTS, GetBase(IE_HITPOINTS) - damage);
 		// unstun for that one special stun type
 		// run fx_cure_stun_state instead if it turns out not to be enough

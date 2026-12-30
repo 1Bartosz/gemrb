@@ -13,6 +13,7 @@ FILE(GLOB gemrb_core_LIB_SRCS
 	CharAnimations.cpp
 	Combat5e.cpp
 	Conditions5e.cpp
+	Death5e.cpp
 	Spells5e.cpp
 	Core.cpp
 	Debug.cpp

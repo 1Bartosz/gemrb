@@ -202,7 +202,7 @@ namespace Combat5e {
 		if (state & (STATE_PETRIFIED | STATE_FROZEN)) found |= Rules5e::Petrified;
 
 		// these overlap: stun, web and hold all set IE_HELD, sleep and web also STATE_HELPLESS
-		if (state & STATE_SLEEP) {
+		if (state & STATE_SLEEP || IsDown(actor)) {
 			found |= Rules5e::Unconscious;
 		} else if (state & STATE_STUNNED) {
 			found |= Rules5e::Stunned;
@@ -305,7 +305,7 @@ namespace Combat5e {
 	void UpdateConditions(Actor& actor)
 	{
 		ConditionState& state = actor.conditions5e;
-		if (actor.GetStat(IE_STATE_ID) & STATE_DEAD) {
+		if (actor.GetStat(IE_STATE_ID) & STATE_DEAD || actor.GetInternalFlag() & IF_REALLYDIED) {
 			state = ConditionState();
 			return;
 		}
@@ -361,7 +361,8 @@ namespace Combat5e {
 	{
 		if (!Enabled() || !sender || !target) return false;
 		const Actor* actor = Scriptable::As<const Actor>(sender);
-		return actor && AreEnemies(*actor, *target) && IsCharmedBy(*actor, target);
+		if (!actor || !AreEnemies(*actor, *target)) return false;
+		return IsCharmedBy(*actor, target) || IgnoresDown(*actor, *target);
 	}
 
 	static bool Forbid(const Actor& actor, const Scriptable& target, const char* kind)

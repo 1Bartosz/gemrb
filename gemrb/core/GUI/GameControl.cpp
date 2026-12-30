@@ -23,6 +23,7 @@
 #include "ie_cursors.h"
 #include "ie_stats.h"
 
+#include "Combat5e.h" // IWD5E
 #include "CharAnimations.h"
 #include "DialogHandler.h"
 #include "DisplayMessage.h"
@@ -1262,6 +1263,10 @@ String GameControl::TooltipText() const
 			tip += u"\n" + injuredstring;
 		}
 	}
+
+	// IWD5E: bloodied or down
+	String health = Combat5e::HealthText(*actor);
+	if (!health.empty()) tip += u"\n" + health;
 
 	return tip;
 }
