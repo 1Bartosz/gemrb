@@ -1788,6 +1788,7 @@ bool Game::CanPartyRest(RestChecks checks, ieStrRef* err) const
 	}
 
 	const Actor* leader = GetPC(0, true);
+	if (Combat5e::Enabled() && !leader) return false; // IWD5E: everybody is dead
 	assert(leader);
 	const Map* area = leader->GetCurrentArea();
 	//we let them rest if someone is paralyzed, but the others gather around

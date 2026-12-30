@@ -249,6 +249,8 @@ namespace Combat5e {
 			ClearDeathSaves(actor);
 			if (actor.InParty) Display(actor, texts.awake);
 		}
+		// the engine keeps the state up to date only in the area on the screen
+		if (down != before && actor.GetCurrentArea() != core->GetGame()->GetCurrentArea()) actor.RefreshEffects();
 		if (!down) return;
 
 		unsigned int stance = actor.GetStance();

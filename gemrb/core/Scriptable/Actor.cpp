@@ -8002,7 +8002,7 @@ void Actor::UpdateActorState()
 		bool hitFrame = (frameCount > 8 && currentFrame == 8) || (frameCount <= 8 && currentFrame == frameCount / 2);
 		// IWD5E: every hit has to arrive, also when the game stutters and skips its frame
 		if (Combat5e::Enabled()) {
-			const Animation* animation = anim.empty() ? nullptr : anim[0].first;
+			const Animation* animation = anim.empty() ? nullptr : anim[0].first.get();
 			unsigned int previousFrame = animation == attackAnimation ? attackFrame : currentFrame;
 			hitFrame = Rules5e::HitFrameReached(previousFrame, currentFrame, frameCount > 8 ? 8 : frameCount / 2);
 			attackAnimation = animation;
@@ -8031,7 +8031,7 @@ void Actor::UpdateActorState()
 		return;
 	}
 
-	Animation* first = anim[0].first;
+	auto first = anim[0].first; // IWD5E: a copy, a new stance clears the list
 
 	if (first->endReached) {
 		// possible stance change
@@ -8040,7 +8040,7 @@ void Actor::UpdateActorState()
 			first->endReached = false;
 			first->SetFrame(0);
 
-			Animation* firstShadow = currentStance.shadow.empty() ? nullptr : currentStance.shadow[0].first;
+			Animation* firstShadow = currentStance.shadow.empty() ? nullptr : currentStance.shadow[0].first.get();
 			if (firstShadow) {
 				firstShadow->endReached = false;
 				firstShadow->SetFrame(0);
@@ -8423,7 +8423,7 @@ void Actor::DrawActorSprite(const Point& p, BlitFlags flags,
 	}
 
 	for (const auto& part : animParts) {
-		const Animation* anim = part.first;
+		const Animation* anim = part.first.get();
 		Holder<Palette> palette = part.second;
 
 		Holder<Sprite2D> currentFrame = anim->CurrentFrame();
@@ -8513,21 +8513,21 @@ bool Actor::AdvanceAnimations()
 	for (int part = 0; part < count; ++part) {
 		int partnum = part;
 		if (zOrder) partnum = zOrder[part];
-		Animation* anim = stanceAnim->at(partnum).get();
+		const auto& anim = stanceAnim->at(partnum);
 		if (anim) {
 			currentStance.anim.emplace_back(anim, anims->GetPartPalette(partnum));
 		}
 
 		if (shadows) {
-			Animation* shadowAnim = shadows->at(partnum).get();
+			const auto& shadowAnim = shadows->at(partnum);
 			if (shadowAnim) {
 				currentStance.shadow.emplace_back(shadowAnim, anims->GetShadowPalette());
 			}
 		}
 	}
 
-	Animation* first = currentStance.anim[0].first;
-	Animation* firstShadow = currentStance.shadow.empty() ? nullptr : currentStance.shadow[0].first;
+	Animation* first = currentStance.anim[0].first.get();
+	Animation* firstShadow = currentStance.shadow.empty() ? nullptr : currentStance.shadow[0].first.get();
 
 	// advance first (main) animation by one frame (in sync)
 	if (Immobile()) {
@@ -8699,7 +8699,7 @@ void Actor::UpdateDrawingRegion()
 
 	auto ExpandBoxForAnimationParts = [&box, this](const std::vector<AnimationPart>& parts) {
 		for (const auto& part : parts) {
-			const Animation* anim = part.first;
+			const Animation* anim = part.first.get();
 			Holder<Sprite2D> animframe = anim->CurrentFrame();
 			if (!animframe) continue;
 			Region partBBox = animframe->Frame;

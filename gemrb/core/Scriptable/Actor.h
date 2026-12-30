@@ -541,7 +541,8 @@ private:
 
 	CharAnimations* anims = nullptr;
 
-	using AnimationPart = std::pair<Animation*, Holder<Palette>>;
+	// IWD5E: shared, since changed equipment drops the animations while they are still in use here
+	using AnimationPart = std::pair<std::shared_ptr<Animation>, Holder<Palette>>;
 	struct {
 		std::vector<AnimationPart> anim;
 		std::vector<AnimationPart> shadow;
