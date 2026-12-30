@@ -25,6 +25,7 @@
 #include "strrefs.h"
 
 #include "CharAnimations.h"
+#include "Combat5e.h" // IWD5E
 #include "DialogHandler.h"
 #include "DisplayMessage.h"
 #include "Game.h"
@@ -1568,6 +1569,14 @@ void AttackCore(Scriptable* Sender, Scriptable* target, int flags)
 		}
 	}
 
+	// IWD5E: the charmed cannot attack the charmer
+	if (Combat5e::ForbidsAttack(*attacker, target)) {
+		attacker->StopAttack();
+		Sender->ReleaseCurrentAction();
+		attacker->AddTrigger(TriggerEntry(trigger_targetunreachable, target->GetGlobalID()));
+		return;
+	}
+
 	bool leftOrRight = false;
 	const ITMExtHeader* header = attacker->GetWeapon(leftOrRight);
 	//will return false on any errors (eg, unusable weapon)
@@ -2331,6 +2340,13 @@ void SpellCore(Scriptable* Sender, Action* parameters, int flags)
 			Sender->AddTrigger(TriggerEntry(trigger_targetunreachable, tar->GetGlobalID()));
 			displaymsg->DisplayConstantStringName(HCStrings::NoSeeNoCast, GUIColors::RED, Sender);
 			core->Autopause(AUTOPAUSE::NOTARGET, Sender);
+			gamedata->FreeSpell(spl, Sender->SpellResRef, false);
+			return;
+		}
+
+		// IWD5E: nor target them with harmful spells
+		if (Combat5e::ForbidsSpell(*act, tar, *spl)) {
+			Sender->ReleaseCurrentAction();
 			gamedata->FreeSpell(spl, Sender->SpellResRef, false);
 			return;
 		}

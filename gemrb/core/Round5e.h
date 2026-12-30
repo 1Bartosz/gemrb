@@ -24,6 +24,7 @@
 #ifndef ROUND5E_H
 #define ROUND5E_H
 
+#include "exports.h"
 #include "ie_types.h"
 
 namespace GemRB {
@@ -47,7 +48,7 @@ namespace Combat5e {
 	};
 
 	// starts the first round or the next one if it is time
-	void EnsureRound(Actor& actor);
+	GEM_EXPORT void EnsureRound(Actor& actor);
 	// called on every tick: in combat the rounds follow each other, otherwise the clock stops
 	void UpdateRound(Actor& actor);
 

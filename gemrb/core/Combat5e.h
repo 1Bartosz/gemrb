@@ -24,6 +24,7 @@
 #ifndef COMBAT5E_H
 #define COMBAT5E_H
 
+#include "Conditions5e.h"
 #include "Rules5e.h"
 
 namespace GemRB {
@@ -40,8 +41,6 @@ namespace Combat5e {
 	};
 
 	bool Enabled();
-	// Rules5e::Condition bits, without Invisible: that one depends on the observer
-	unsigned int GetConditions(const Actor& actor);
 	int ProficiencyBonus(const Actor& actor);
 	Attack RollAttack(const Actor& attacker, const WeaponInfo& weapon, const Actor& target);
 
@@ -50,7 +49,12 @@ namespace Combat5e {
 
 	// ability: 0-5 = wis, dex, con, int, str, cha, the bits of the saving throw type
 	constexpr unsigned int SaveCount = 6;
-	bool RollSave(const Actor& actor, unsigned int ability, int d20, const Effect* fx, bool display);
+	struct SaveDice {
+		int first;
+		int second; // for advantage and disadvantage
+	};
+	GEM_EXPORT int EffectDC(const Actor& actor, const Effect* fx);
+	bool RollSave(const Actor& actor, unsigned int ability, const SaveDice& dice, int dc, bool display);
 
 	bool IsResistanceStat(unsigned int stat);
 	int CombineResistances(int current, int added);

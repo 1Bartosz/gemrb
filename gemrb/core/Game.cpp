@@ -26,6 +26,7 @@
 #include "ie_stats.h"
 #include "strrefs.h"
 
+#include "Combat5e.h" // IWD5E
 #include "DisplayMessage.h"
 #include "GameData.h"
 #include "IniSpawn.h"
@@ -1513,6 +1514,7 @@ void Game::AdvanceTime(ieDword add, bool fatigue)
 		for (const auto& pc : PCs) {
 			pc->Timers.lastRested += add;
 			pc->Timers.lastFatigueCheck += add;
+			if (Combat5e::Enabled()) Combat5e::SkipTime(*pc, add); // IWD5E
 		}
 	}
 

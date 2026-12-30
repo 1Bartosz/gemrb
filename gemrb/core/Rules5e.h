@@ -59,7 +59,7 @@ namespace Rules5e {
 
 	GEM_EXPORT bool HasMartialProficiency(MartialAccess access, bool light, bool finesse);
 
-	// only the conditions that change attack rolls
+	// the ones that change d20 rolls or what an actor can do
 	enum Condition : unsigned int {
 		Blinded = 1,
 		Invisible = 2, // to the other side of the attack
@@ -68,8 +68,16 @@ namespace Rules5e {
 		Poisoned = 16,
 		Restrained = 32,
 		Stunned = 64,
-		Unconscious = 128
+		Unconscious = 128, // includes prone
+		Prone = 256,
+		Grappled = 512, // for an attacker: not by the target
+		Frightened = 1024, // for an attacker: the source is in sight
+		Charmed = 2048,
+		Incapacitated = 4096
 	};
+
+	// the condition itself or one that includes it
+	GEM_EXPORT bool IsIncapacitated(unsigned int conditions);
 
 	struct AttackModifiers {
 		bool advantage;
@@ -78,6 +86,22 @@ namespace Rules5e {
 	};
 
 	GEM_EXPORT AttackModifiers ConditionModifiers(unsigned int attacker, unsigned int target, bool within5Feet);
+
+	struct SaveModifiers {
+		bool advantage;
+		bool disadvantage;
+		bool autoFailure;
+	};
+
+	// ability: 0-5 = str, dex, con, int, wis, cha
+	GEM_EXPORT SaveModifiers ConditionSaveModifiers(unsigned int conditions, int ability);
+
+	// exhaustion has the levels 0-6
+	constexpr int DeadlyExhaustion = 6;
+	// subtracted from every d20 roll
+	GEM_EXPORT int ExhaustionPenalty(int level);
+	// time per distance; the engine has no speed in feet, so everybody counts as 30 feet per round
+	GEM_EXPORT unsigned int ExhaustedWalkScale(unsigned int scale, int level);
 
 	// tenths of a round until the first attack or spell, 0-10; the lower die is the better one
 	GEM_EXPORT int InitiativeDelay(int first, int second, int bonus, bool advantage, bool disadvantage);

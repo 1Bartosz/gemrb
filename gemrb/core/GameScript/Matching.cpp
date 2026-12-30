@@ -22,6 +22,7 @@
 
 #include "ie_stats.h"
 
+#include "Combat5e.h" // IWD5E
 #include "Game.h"
 #include "Interface.h"
 #include "Map.h"
@@ -220,6 +221,7 @@ static Targets* EvaluateObject(const Map* map, const Scriptable* Sender, const O
 			assert(!tgts);
 			return nullptr;
 		}
+		if (Combat5e::AvoidsTarget(Sender, ac)) continue; // IWD5E
 		int dist;
 		if (DoObjectChecks(map, Sender, ac, dist, (ga_flags & GA_DETECT) != 0, oC)) {
 			if (!tgts) tgts = new Targets();
@@ -764,6 +766,7 @@ Targets* XthNearestEnemyOf(Targets* parameters, int count, int gaFlags, bool far
 	while (i--) {
 		Actor* ac = map->GetActor(i, true);
 		if (ac == origin) continue;
+		if (Combat5e::AvoidsTarget(origin, ac)) continue; // IWD5E
 		// TODO: if it turns out you need to check Sender here, beware you take the right distance!
 		// (n the original games, this is only used for NearestEnemyOf(Player1) in obsgolem.bcs)
 		int distance;

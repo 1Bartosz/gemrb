@@ -27,6 +27,7 @@
 #include "versions.h"
 
 #include "CombatInfo.h"
+#include "Conditions5e.h" // IWD5E
 #include "EffectQueue.h"
 #include "Game.h"
 #include "Inventory.h"
@@ -319,6 +320,7 @@ struct ModalState {
 
 struct SaveInfo {
 	ieByte savingThrow[6] {}; // IWD5E: the last one is for charisma, only with 5eRules
+	ieByte secondThrow[6] {}; // IWD5E: for advantage and disadvantage
 	// for feedback rate limiting
 	ieDword prevType = ieDword(-1);
 	int prevRoll = -1;
@@ -513,6 +515,7 @@ public:
 	ToHitStats ToHit;
 	WeaponInfo weaponInfo[2] {};
 	Combat5e::RoundState round5e; // IWD5E: only used with 5eRules
+	Combat5e::ConditionState conditions5e; // IWD5E: the same
 	int attackcount = 0; // how many attacks left in this round, must be public for cleave opcode
 	bool usedLeftHand = false; // which weaponInfo index was used in an attack last
 	int LastDamageType = 0;

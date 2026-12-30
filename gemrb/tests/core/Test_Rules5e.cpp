@@ -20,6 +20,7 @@
 
 #include "../../core/Rules5e.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -76,7 +77,12 @@ static unsigned int ParseCondition(const std::string& name)
 		{ "poisoned", Rules5e::Poisoned },
 		{ "restrained", Rules5e::Restrained },
 		{ "stunned", Rules5e::Stunned },
-		{ "unconscious", Rules5e::Unconscious }
+		{ "unconscious", Rules5e::Unconscious },
+		{ "prone", Rules5e::Prone },
+		{ "grappled", Rules5e::Grappled },
+		{ "frightened", Rules5e::Frightened },
+		{ "charmed", Rules5e::Charmed },
+		{ "incapacitated", Rules5e::Incapacitated }
 	};
 	return conditions.at(name);
 }
@@ -101,6 +107,19 @@ static Fields EvaluateDefense(const std::string& function, const Fields& input)
 		return { { "advantage", to_string(int(modifiers.advantage)) },
 			 { "disadvantage", to_string(int(modifiers.disadvantage)) },
 			 { "autocrit", to_string(int(modifiers.autoCritical)) } };
+	} else if (function == "save-conditions") {
+		static const std::vector<std::string> abilities = { "str", "dex", "con", "int", "wis", "cha" };
+		auto position = std::find(abilities.begin(), abilities.end(), input.at("ability"));
+		auto modifiers = Rules5e::ConditionSaveModifiers(ParseCondition(input.at("condition")), static_cast<int>(position - abilities.begin()));
+		return { { "advantage", to_string(int(modifiers.advantage)) },
+			 { "disadvantage", to_string(int(modifiers.disadvantage)) },
+			 { "autofail", to_string(int(modifiers.autoFailure)) } };
+	} else if (function == "incapacitated") {
+		return { { "incapacitated", to_string(int(Rules5e::IsIncapacitated(ParseCondition(input.at("condition"))))) } };
+	} else if (function == "exhaustion") {
+		int level = number("level");
+		return { { "penalty", to_string(Rules5e::ExhaustionPenalty(level)) },
+			 { "scale", to_string(Rules5e::ExhaustedWalkScale(number("scale"), level)) } };
 	} else if (function == "initiative") {
 		return { { "delay", to_string(Rules5e::InitiativeDelay(number("first"), number("second"), number("bonus"), number("advantage"), number("disadvantage"))) } };
 	} else if (function == "attack-offset") {

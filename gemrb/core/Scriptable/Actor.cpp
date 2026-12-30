@@ -3145,6 +3145,12 @@ void Actor::UpdateFatigue()
 		return;
 	}
 
+	// IWD5E: exhaustion instead of fatigue
+	if (Combat5e::Enabled()) {
+		Combat5e::UpdateExhaustion(*this);
+		return;
+	}
+
 	bool updated = false;
 	if (!Timers.lastRested) {
 		// just loaded the game; approximate last rest
@@ -3204,6 +3210,7 @@ void Actor::RollSaves()
 		const size_t saveCount = Combat5e::Enabled() ? Combat5e::SaveCount : 5;
 		for (size_t i = 0; i < saveCount; i++) {
 			lastSave.savingThrow[i] = RAND<ieByte>(1, saveDiceSides);
+			if (Combat5e::Enabled()) lastSave.secondThrow[i] = RAND<ieByte>(1, saveDiceSides);
 		}
 		if (Combat5e::Enabled()) lastSave.prevType = ieDword(-1);
 		InternalFlags &= ~IF_USEDSAVE;
@@ -3254,7 +3261,8 @@ bool Actor::GetSavingThrow(ieDword type, int modifier, const Effect* fx)
 		// all effects of a spell use the same roll, so show it once
 		bool display = lastSave.prevType != type;
 		lastSave.prevType = type;
-		return Combat5e::RollSave(*this, type, lastSave.savingThrow[type], fx, display);
+		Combat5e::SaveDice dice { lastSave.savingThrow[type], lastSave.secondThrow[type] };
+		return Combat5e::RollSave(*this, type, dice, Combat5e::EffectDC(*this, fx), display);
 	}
 
 	assert(type < savingThrows.size());
@@ -6671,6 +6679,15 @@ void Actor::DoStep(unsigned int newWalkScale, ieDword time)
 	if (Immobile()) {
 		return;
 	}
+	// IWD5E: conditions that stop or slow down
+	if (Combat5e::Enabled()) {
+		const Path& currentPath = GetPath();
+		newWalkScale = Combat5e::WalkScale(*this, newWalkScale, currentPath ? &currentPath.GetCurrentStep().point : nullptr);
+		if (!newWalkScale) {
+			if (GetStance() == IE_ANI_WALK || GetStance() == IE_ANI_RUN) SetStance(IE_ANI_READY);
+			return;
+		}
+	}
 	Movable::DoStep(newWalkScale, time);
 }
 
@@ -7890,8 +7907,6 @@ void Actor::LaunchAttackProjectile()
 
 void Actor::UpdateActorState()
 {
-	if (Combat5e::Enabled()) Combat5e::UpdateRound(*this); // IWD5E
-
 	if (InTrap) {
 		area->ClearTrap(this, InTrap - 1);
 	}
@@ -9358,7 +9373,12 @@ void Actor::Rest(int hours)
 		}
 	} else {
 		Timers.lastRested = Timers.lastFatigueCheck = core->GetGame()->GameTime;
-		SetBase(IE_FATIGUE, 0);
+		// IWD5E: one level of exhaustion less instead of no fatigue
+		if (Combat5e::Enabled()) {
+			Combat5e::LongRest(*this);
+		} else {
+			SetBase(IE_FATIGUE, 0);
+		}
 		SetBase(IE_INTOXICATION, 0);
 		inventory.ChargeAllItems(0);
 		spellbook.ChargeAllSpells();

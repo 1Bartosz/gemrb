@@ -86,6 +86,7 @@ namespace Combat5e {
 		const char16_t* save = u"save:";
 		const char16_t* success = u"success";
 		const char16_t* failure = u"failure";
+		const char16_t* autoFailure = u"automatic failure";
 		const char16_t* abilities[6] = { u"Strength", u"Dexterity", u"Constitution", u"Intelligence", u"Wisdom", u"Charisma" };
 	} texts;
 
@@ -184,14 +185,21 @@ namespace Combat5e {
 		int advantage; // 1, 0 or -1
 	};
 
-	static D20Roll RollD20(bool advantage, bool disadvantage)
+	static D20Roll ChooseD20(int first, int second, bool advantage, bool disadvantage)
 	{
 		D20Roll roll {};
 		roll.advantage = int(advantage) - int(disadvantage);
-		roll.first = core->Roll(1, 20, 0);
-		if (roll.advantage) roll.second = core->Roll(1, 20, 0);
+		roll.first = first;
+		if (roll.advantage) roll.second = second;
 		roll.result = Rules5e::SelectD20(roll.first, roll.second, advantage, disadvantage);
 		return roll;
+	}
+
+	static D20Roll RollD20(bool advantage, bool disadvantage)
+	{
+		int first = core->Roll(1, 20, 0);
+		int second = advantage != disadvantage ? core->Roll(1, 20, 0) : 0;
+		return ChooseD20(first, second, advantage, disadvantage);
 	}
 
 	static bool WantFeedback(int type)
@@ -206,6 +214,13 @@ namespace Combat5e {
 		return fmt::format(u"{} {} {} = {}", d20, bonus < 0 ? u"-" : u"+", std::abs(bonus), total);
 	}
 
+	//  (advantage 14, 3)
+	static String FormatDice(const D20Roll& roll)
+	{
+		if (!roll.advantage) return String();
+		return fmt::format(u" ({} {}, {})", roll.advantage > 0 ? texts.advantage : texts.disadvantage, roll.first, roll.second);
+	}
+
 	static void DisplayAttack(const Actor& attacker, const D20Roll& roll, int total, int armorClass, Rules5e::AttackResult result)
 	{
 		if (!WantFeedback(FT_TOHIT)) return;
@@ -213,38 +228,8 @@ namespace Combat5e {
 		const char16_t* outcome = texts.miss;
 		if (result == Rules5e::AttackResult::Hit) outcome = texts.hit;
 		if (result == Rules5e::AttackResult::Critical) outcome = texts.critical;
-		String dice;
-		if (roll.advantage) {
-			dice = fmt::format(u" ({} {}, {})", roll.advantage > 0 ? texts.advantage : texts.disadvantage, roll.first, roll.second);
-		}
-		String message = fmt::format(u"{}{} {} vs AC {}: {}", texts.attack, dice, FormatSum(roll.result, total), armorClass, outcome);
+		String message = fmt::format(u"{}{} {} vs AC {}: {}", texts.attack, FormatDice(roll), FormatSum(roll.result, total), armorClass, outcome);
 		displaymsg->DisplayStringName(std::move(message), GUIColors::WHITE, &attacker);
-	}
-
-	unsigned int GetConditions(const Actor& actor)
-	{
-		unsigned int conditions = 0;
-		ieDword state = actor.GetStat(IE_STATE_ID);
-		if (state & STATE_BLIND) conditions |= Rules5e::Blinded;
-		if (state & STATE_POISONED) conditions |= Rules5e::Poisoned;
-		if (state & (STATE_PETRIFIED | STATE_FROZEN)) conditions |= Rules5e::Petrified;
-
-		// these overlap: stun, web and hold all set IE_HELD, sleep and web also STATE_HELPLESS
-		if (state & STATE_SLEEP) {
-			conditions |= Rules5e::Unconscious;
-		} else if (state & STATE_STUNNED) {
-			conditions |= Rules5e::Stunned;
-		} else if (actor.GetStat(IE_WEB) || actor.GetStat(IE_ENTANGLE)) {
-			conditions |= Rules5e::Restrained;
-		} else if (actor.GetStat(IE_HELD) || state & STATE_HELPLESS) {
-			conditions |= Rules5e::Paralyzed;
-		}
-		return conditions;
-	}
-
-	static unsigned int GetConditions(const Actor& actor, const Actor& other)
-	{
-		return GetConditions(actor) | (actor.IsInvisibleTo(&other, 3) ? Rules5e::Invisible : 0);
 	}
 
 	static bool Within5Feet(const Actor& attacker, const WeaponInfo& weapon, const Actor& target)
@@ -266,9 +251,7 @@ namespace Combat5e {
 		while (const Effect* fx = actor.fxqueue.GetNextEffect(iter)) {
 			if (fx->Opcode != opcode && fx->Opcode != opcode2) continue;
 			if ((fx->Parameter2 & 0xffff) != AC_TYPE_BASE) continue;
-			// the pending and expired ones do not count
-			if (fx->TimingMode >= FX_DURATION_DELAY_LIMITED && fx->TimingMode <= FX_DURATION_AFTER_EXPIRES) continue;
-			if (fx->TimingMode == FX_DURATION_JUST_EXPIRED) continue;
+			if (!IsActive(*fx)) continue;
 
 			auto category = Rules5e::ArmorCategory(fx->Parameter2 >> 16);
 			if (category == Rules5e::ArmorCategory::None) unconverted = true;
@@ -307,12 +290,16 @@ namespace Combat5e {
 		int item = static_cast<ieWordSigned>(header.THAC0Bonus) + weapon.launcherTHAC0Bonus;
 		// the base of party members comes from the adnd class tables
 		int other = (attacker.InParty ? 0 : attacker.ToHit.GetBase()) + attacker.ToHit.GetFxBonus() + Stat(attacker, IE_HITBONUS);
-		int bonus = ability + proficiency + item + other;
+		int exhaustion = -Rules5e::ExhaustionPenalty(ExhaustionLevel(attacker));
+		int bonus = ability + proficiency + item + other + exhaustion;
 		int armorClass = target.AC.GetTotal();
 
-		unsigned int attackerConditions = GetConditions(attacker, target);
-		unsigned int targetConditions = GetConditions(target, attacker);
+		unsigned int attackerConditions = GetAttackerConditions(attacker, target);
+		if (attacker.IsInvisibleTo(&target, 3)) attackerConditions |= Rules5e::Invisible;
+		unsigned int targetConditions = GetConditions(target);
+		if (target.IsInvisibleTo(&attacker, 3)) targetConditions |= Rules5e::Invisible;
 		Rules5e::AttackModifiers modifiers = Rules5e::ConditionModifiers(attackerConditions, targetConditions, Within5Feet(attacker, weapon, target));
+		if (weapon.wflags & WEAPON_RANGED && IsThreatened(attacker)) modifiers.disadvantage = true;
 		D20Roll roll = RollD20(modifiers.advantage, modifiers.disadvantage);
 		Rules5e::AttackOutcome outcome = Rules5e::ResolveAttack(roll.result, bonus, armorClass, modifiers.autoCritical);
 		int total = outcome.total;
@@ -324,9 +311,9 @@ namespace Combat5e {
 		const char* resultName = "miss";
 		if (result == Rules5e::AttackResult::Hit) resultName = "hit";
 		if (result == Rules5e::AttackResult::Critical) resultName = "crit";
-		Log(COMBAT, "5e", "attack actor={} target={} time={} weapon={} d20={} adv={} first={} second={} ability={} prof={} item={} other={} total={} ac={} autocrit={} averted={} result={}",
+		Log(COMBAT, "5e", "attack actor={} target={} time={} kind=weapon weapon={} d20={} adv={} first={} second={} ability={} prof={} item={} other={} exh={} total={} ac={} autocrit={} averted={} result={}",
 		    attacker.GetGlobalID(), target.GetGlobalID(), core->GetGame()->GameTime, weapon.item->Name, roll.result, roll.advantage, roll.first, roll.second,
-		    ability, proficiency, item, other, total, armorClass, int(modifiers.autoCritical), int(averted), resultName);
+		    ability, proficiency, item, other, exhaustion, total, armorClass, int(modifiers.autoCritical), int(averted), resultName);
 		DisplayAttack(attacker, roll, total, armorClass, result);
 		if (result == Rules5e::AttackResult::Miss) return { result, 0 };
 
@@ -342,7 +329,7 @@ namespace Combat5e {
 		return { result, damage };
 	}
 
-	static int EffectDC(const Actor& actor, const Effect* fx)
+	int EffectDC(const Actor& actor, const Effect* fx)
 	{
 		int fixed = fx ? static_cast<int>(fx->SavingThrowBonus) : 0;
 		if (fixed >= MIN_FIXED_DC) return fixed;
@@ -359,7 +346,7 @@ namespace Combat5e {
 		return Rules5e::SaveDC(ProficiencyBonus(*caster), Rules5e::AbilityModifier(Stat(*caster, abilityStats[ability - 1])));
 	}
 
-	bool RollSave(const Actor& actor, unsigned int type, int d20, const Effect* fx, bool display)
+	bool RollSave(const Actor& actor, unsigned int type, const SaveDice& dice, int dc, bool display)
 	{
 		assert(type < SaveCount);
 		unsigned int index = saves[type].ability;
@@ -370,14 +357,20 @@ namespace Combat5e {
 		int other = Stat(actor, bonusStat);
 		// the base of party members comes from the adnd class tables
 		if (actor.InParty) other -= static_cast<int>(actor.GetBase(bonusStat));
-		int dc = EffectDC(actor, fx);
+		int exhaustion = -Rules5e::ExhaustionPenalty(ExhaustionLevel(actor));
 
-		Rules5e::SaveOutcome outcome = Rules5e::ResolveSave(d20, ability + proficiency + other, dc);
-		Log(COMBAT, "5e", "save actor={} type={} d20={} adv=0 ability={} prof={} other={} total={} dc={} result={}",
-		    actor.GetGlobalID(), abilityNames[index], d20, ability, proficiency, other, outcome.total, dc, outcome.success ? "success" : "fail");
+		Rules5e::SaveModifiers modifiers = Rules5e::ConditionSaveModifiers(GetConditions(actor), static_cast<int>(index));
+		D20Roll roll = ChooseD20(dice.first, dice.second, modifiers.advantage, modifiers.disadvantage);
+		Rules5e::SaveOutcome outcome = Rules5e::ResolveSave(roll.result, ability + proficiency + other + exhaustion, dc);
+		if (modifiers.autoFailure) outcome.success = false;
+		Log(COMBAT, "5e", "save actor={} type={} d20={} adv={} first={} second={} ability={} prof={} other={} exh={} total={} dc={} autofail={} result={}",
+		    actor.GetGlobalID(), abilityNames[index], roll.result, roll.advantage, roll.first, roll.second,
+		    ability, proficiency, other, exhaustion, outcome.total, dc, int(modifiers.autoFailure), outcome.success ? "success" : "fail");
 		if (display && WantFeedback(FT_COMBAT)) {
-			String message = fmt::format(u"{} {} {} vs DC {}: {}", texts.abilities[index], texts.save, FormatSum(d20, outcome.total),
-						     dc, outcome.success ? texts.success : texts.failure);
+			const char16_t* result = outcome.success ? texts.success : texts.failure;
+			if (modifiers.autoFailure) result = texts.autoFailure;
+			String message = fmt::format(u"{} {}{} {} vs DC {}: {}", texts.abilities[index], texts.save, FormatDice(roll), FormatSum(roll.result, outcome.total),
+						     dc, result);
 			displaymsg->DisplayStringName(std::move(message), GUIColors::WHITE, &actor);
 		}
 		return outcome.success;

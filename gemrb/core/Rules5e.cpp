@@ -69,12 +69,42 @@ namespace Rules5e {
 	AttackModifiers ConditionModifiers(unsigned int attacker, unsigned int target, bool within5Feet)
 	{
 		constexpr unsigned int easyTarget = Blinded | Paralyzed | Petrified | Restrained | Stunned | Unconscious;
-		constexpr unsigned int badAttacker = Blinded | Poisoned | Restrained;
+		constexpr unsigned int badAttacker = Blinded | Poisoned | Restrained | Prone | Grappled | Frightened;
+		bool lying = target & (Prone | Unconscious);
 		AttackModifiers modifiers;
-		modifiers.advantage = (attacker & Invisible) || (target & easyTarget);
-		modifiers.disadvantage = (target & Invisible) || (attacker & badAttacker);
+		modifiers.advantage = (attacker & Invisible) || (target & easyTarget) || (lying && within5Feet);
+		modifiers.disadvantage = (target & Invisible) || (attacker & badAttacker) || (lying && !within5Feet);
 		modifiers.autoCritical = within5Feet && (target & (Paralyzed | Unconscious));
 		return modifiers;
+	}
+
+	bool IsIncapacitated(unsigned int conditions)
+	{
+		return conditions & (Incapacitated | Paralyzed | Petrified | Stunned | Unconscious);
+	}
+
+	SaveModifiers ConditionSaveModifiers(unsigned int conditions, int ability)
+	{
+		constexpr int strength = 0;
+		constexpr int dexterity = 1;
+		bool helpless = conditions & (Paralyzed | Petrified | Stunned | Unconscious);
+		SaveModifiers modifiers;
+		modifiers.advantage = false;
+		modifiers.disadvantage = ability == dexterity && (conditions & Restrained);
+		modifiers.autoFailure = helpless && (ability == strength || ability == dexterity);
+		return modifiers;
+	}
+
+	int ExhaustionPenalty(int level)
+	{
+		return 2 * level;
+	}
+
+	unsigned int ExhaustedWalkScale(unsigned int scale, int level)
+	{
+		constexpr int speed = 30;
+		int left = speed - 5 * level;
+		return left > 0 ? scale * speed / left : 0;
 	}
 
 	int InitiativeDelay(int first, int second, int bonus, bool advantage, bool disadvantage)

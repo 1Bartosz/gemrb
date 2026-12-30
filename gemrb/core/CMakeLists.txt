@@ -12,6 +12,7 @@ FILE(GLOB gemrb_core_LIB_SRCS
 	Calendar.cpp
 	CharAnimations.cpp
 	Combat5e.cpp
+	Conditions5e.cpp
 	Core.cpp
 	Debug.cpp
 	Dialog.cpp

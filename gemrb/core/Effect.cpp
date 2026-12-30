@@ -53,7 +53,7 @@ Effect& Effect::operator=(const Effect& rhs) noexcept
 		Parameter1 = rhs.Parameter1;
 		Parameter2 = rhs.Parameter2;
 		TimingMode = rhs.TimingMode;
-		// skip unknown2
+		unknown2 = rhs.unknown2; // IWD5E: the permanent number of the caster
 		Resistance = rhs.Resistance;
 		Duration = rhs.Duration;
 		ProbabilityRangeMax = rhs.ProbabilityRangeMax;

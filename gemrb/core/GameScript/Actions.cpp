@@ -22,6 +22,7 @@
 #include "ie_stats.h"
 
 #include "CharAnimations.h"
+#include "Combat5e.h" // IWD5E
 #include "DataFileMgr.h"
 #include "DialogHandler.h"
 #include "DisplayMessage.h"
@@ -5534,6 +5535,11 @@ void GameScript::Rest(Scriptable* Sender, Action* /*parameters*/)
 	}
 	actor->spellbook.ChargeAllSpells();
 	actor->fxqueue.RemoveAllEffects(fx_fatigue_ref);
+	// IWD5E: counts as a long rest
+	if (Combat5e::Enabled()) {
+		Combat5e::LongRest(*actor);
+		return;
+	}
 	actor->SetBase(IE_FATIGUE, 0);
 }
 
@@ -5545,6 +5551,11 @@ void GameScript::RestNoSpells(Scriptable* Sender, Action* /*parameters*/)
 		return;
 	}
 	actor->fxqueue.RemoveAllEffects(fx_fatigue_ref);
+	// IWD5E: counts as a long rest
+	if (Combat5e::Enabled()) {
+		Combat5e::LongRest(*actor);
+		return;
+	}
 	actor->SetBase(IE_FATIGUE, 0);
 }
 
@@ -6861,6 +6872,12 @@ void GameScript::UseItem(Scriptable* Sender, Action* parameters)
 	}
 	const ITMExtHeader* hh = itm->GetExtHeader(header);
 	if (!hh) {
+		gamedata->FreeItem(itm, itemres, false);
+		Sender->ReleaseCurrentAction();
+		return;
+	}
+	// IWD5E: the charmed cannot harm the charmer
+	if (Combat5e::ForbidsItem(*act, tar, *hh)) {
 		gamedata->FreeItem(itm, itemres, false);
 		Sender->ReleaseCurrentAction();
 		return;

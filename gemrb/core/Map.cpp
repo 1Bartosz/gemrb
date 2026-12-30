@@ -26,6 +26,7 @@
 #include "ie_stats.h"
 #include "strrefs.h"
 
+#include "Combat5e.h" // IWD5E
 #include "DisplayMessage.h"
 #include "Game.h"
 #include "GameData.h"
@@ -747,6 +748,12 @@ void Map::UpdateScripts()
 		//Avenger again: maybe this should be before the timestop check above
 		//definitely try to move it up if you experience freezes after timestop
 		actor->fxqueue.Cleanup();
+
+		// IWD5E: also for the helpless ones, they may have a save at the end of the round
+		if (Combat5e::Enabled()) {
+			Combat5e::UpdateConditions(*actor);
+			Combat5e::UpdateRound(*actor);
+		}
 
 		// if the actor is immobile (only some states), don't run the scripts
 		// paused targets do something similar, but are handled in the effect

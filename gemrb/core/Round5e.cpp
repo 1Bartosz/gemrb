@@ -56,9 +56,8 @@ namespace Combat5e {
 
 	static void RollInitiative(Actor& actor)
 	{
-		constexpr unsigned int incapacitated = Rules5e::Paralyzed | Rules5e::Petrified | Rules5e::Stunned | Rules5e::Unconscious;
 		bool advantage = actor.GetStat(IE_STATE_ID) & STATE_INVISIBLE;
-		bool disadvantage = GetConditions(actor) & incapacitated;
+		bool disadvantage = !CanAct(actor);
 		int bonus = Rules5e::AbilityModifier(static_cast<int>(actor.GetStat(IE_DEX)));
 		int first = core->Roll(1, 6, 0);
 		int second = advantage != disadvantage ? core->Roll(1, 6, 0) : 0;
@@ -79,6 +78,7 @@ namespace Combat5e {
 	{
 		ieDword now = Now();
 		ieDword start = actor.round5e.start;
+		if (start && now >= start + RoundSize()) RollRepeatedSaves(actor);
 		if (!start || now < start || now - start >= 2 * RoundSize()) {
 			StartRound(actor, now);
 		} else if (now - start >= RoundSize()) {
@@ -91,7 +91,8 @@ namespace Combat5e {
 		ieDword start = actor.round5e.start;
 		if (!start || (Now() >= start && Now() - start < RoundSize())) return;
 
-		if (core->GetGame()->AnyPCInCombat() && !(actor.GetStat(IE_STATE_ID) & STATE_DEAD)) {
+		bool needed = core->GetGame()->AnyPCInCombat() || HasRepeatedSaves(actor);
+		if (needed && !(actor.GetStat(IE_STATE_ID) & STATE_DEAD)) {
 			EnsureRound(actor);
 		} else {
 			actor.round5e = RoundState();
@@ -119,7 +120,7 @@ namespace Combat5e {
 	bool IsAvailable(Actor& actor, OncePerRound what)
 	{
 		EnsureRound(actor);
-		return !(actor.round5e.used & what);
+		return !(actor.round5e.used & what) && CanAct(actor);
 	}
 
 	void Use(Actor& actor, OncePerRound what, const char* kind)
@@ -150,7 +151,7 @@ namespace Combat5e {
 
 	bool CanAttack(Actor& actor)
 	{
-		return actor.round5e.attacking || IsAvailable(actor, Action);
+		return (actor.round5e.attacking && CanAct(actor)) || IsAvailable(actor, Action);
 	}
 
 	void UseAttack(Actor& actor)
