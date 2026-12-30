@@ -755,6 +755,7 @@ void Map::UpdateScripts()
 			Combat5e::UpdateConditions(*actor);
 			Combat5e::UpdateConcentration(*actor);
 			Combat5e::UpdateRound(*actor);
+			Combat5e::UpdateDisengage(*actor);
 		}
 
 		// if the actor is immobile (only some states), don't run the scripts

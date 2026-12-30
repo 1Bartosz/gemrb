@@ -310,13 +310,6 @@ namespace Combat5e {
 		}
 	}
 
-	static bool AreEnemies(const Actor& first, const Actor& second)
-	{
-		ieDword one = first.GetStat(IE_EA);
-		ieDword two = second.GetStat(IE_EA);
-		return (one <= EA_GOODCUTOFF && two >= EA_EVILCUTOFF) || (one >= EA_EVILCUTOFF && two <= EA_GOODCUTOFF);
-	}
-
 	Actor* FindOtherTarget(const Actor& attacker, const Actor& target)
 	{
 		// the player decides for the party

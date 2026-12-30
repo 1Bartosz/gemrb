@@ -29,6 +29,7 @@
 #include "CombatInfo.h"
 #include "Conditions5e.h" // IWD5E
 #include "Death5e.h" // IWD5E
+#include "Reactions5e.h" // IWD5E
 #include "EffectQueue.h"
 #include "Game.h"
 #include "Inventory.h"
@@ -189,6 +190,7 @@ enum class Difficulty {
 #define UI_FAKE     8 //deplete the item but don't actually apply its effects
 #define UI_NOAURA   16 //ignore spellcasting aura checks
 #define UI_NOCHARGE 32 //don't deplete the item
+#define UI_IMMEDIATE5E 64 // IWD5E: the weapon hits now, not at the right frame of the animation
 
 //used to mask off current profs
 #define PROFS_MASK 0x07
@@ -520,6 +522,7 @@ public:
 	Combat5e::ConditionState conditions5e; // IWD5E: the same
 	Combat5e::ConcentrationState concentration5e; // IWD5E: the same
 	Combat5e::HealthState health5e; // IWD5E: the same
+	Combat5e::MovementState movement5e; // IWD5E: the same
 	int attackcount = 0; // how many attacks left in this round, must be public for cleave opcode
 	bool usedLeftHand = false; // which weaponInfo index was used in an attack last
 	int LastDamageType = 0;
@@ -741,6 +744,7 @@ public:
 	void PlayWarCry(int range) const;
 	/* call this when adding actions via gui */
 	void CommandActor(Action* action, bool clearPath = true);
+	void OpportunityAttack5e(Actor& target); // IWD5E
 	/** handle panic and other involuntary actions that mess with scripting */
 	bool OverrideActions();
 	/** handle idle actions, that shouldn't mess with scripting */

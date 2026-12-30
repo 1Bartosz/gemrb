@@ -62,6 +62,8 @@ namespace Combat5e {
 	unsigned int GetConditions(const Actor& actor);
 	// only what matters in an attack against the target
 	unsigned int GetAttackerConditions(const Actor& attacker, const Actor& target);
+	// one of them on the side of the party, the other one hostile
+	bool AreEnemies(const Actor& first, const Actor& second);
 	// actions, bonus actions and reactions
 	bool CanAct(const Actor& actor);
 	// an enemy next to somebody with a ranged weapon

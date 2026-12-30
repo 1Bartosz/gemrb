@@ -111,6 +111,7 @@ namespace Combat5e {
 		if (!spl) return Action;
 		unsigned int cost = (spl->Flags >> SPELL_COST_SHIFT) & 3;
 		gamedata->FreeSpell(spl, spell, false);
+		if (cost == 2) return Reaction;
 		return cost == 1 ? BonusAction : Action;
 	}
 
@@ -133,8 +134,11 @@ namespace Combat5e {
 	{
 		EnsureRound(actor);
 		actor.round5e.used |= what;
+		const char* cost = "action";
+		if (what == BonusAction) cost = "bonus";
+		if (what == Reaction) cost = "reaction";
 		Log(COMBAT, "5e", "action actor={} kind={} cost={} start={} time={}",
-		    actor.GetGlobalID(), kind, what == BonusAction ? "bonus" : "action", actor.round5e.start, Now());
+		    actor.GetGlobalID(), kind, cost, actor.round5e.start, Now());
 	}
 
 	void WarnUnconvertedSpell(const Actor& actor, const ResRef& spell)

@@ -86,6 +86,7 @@ enum class EscapeArea {
 #define ACF_REALLOW_SCRIPTS 0x1000 // gemrb internal
 #define ACF_MISSING_OBJECT  0x2000 // used for detection of [ANYONE], since it has the same signature as no object, but is not the same
 #define ACF_PRECOMPILED     0x4000 // whether it came from a bcs
+#define ACF_PLAYER5E        0x8000 // IWD5E: an order of the player
 #define ACF_FOLLOW_DONE     0x10000000 // Bubb: written during CGameSprite::Follow(), I believe it means the MoveToPoint() ended with ACTION_DONE
 // NOTE: if it ever becomes useful, this is where it came into play
 // CGameSprite::Follow() is used in the Follow action, as well as when Leader() is used in

@@ -36,7 +36,8 @@ namespace Combat5e {
 	// what an actor has once per round, bits of RoundState::used
 	enum OncePerRound : unsigned int {
 		Action = 1,
-		BonusAction = 2
+		BonusAction = 2,
+		Reaction = 4
 	};
 
 	struct RoundState {
@@ -45,6 +46,8 @@ namespace Combat5e {
 		unsigned int used = 0; // OncePerRound
 		bool attacking = false; // the action is an attack, the rest of its attacks may follow
 		bool attacksReady = false; // the number of attacks was calculated
+		bool disengaged = false; // leaves the reach of enemies without opportunity attacks
+		int shield = 0; // bonus to armor class from the reaction spell
 	};
 
 	// starts the first round or the next one if it is time

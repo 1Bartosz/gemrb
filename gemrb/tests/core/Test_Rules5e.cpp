@@ -120,6 +120,8 @@ static Fields EvaluateDefense(const std::string& function, const Fields& input)
 		int level = number("level");
 		return { { "penalty", to_string(Rules5e::ExhaustionPenalty(level)) },
 			 { "scale", to_string(Rules5e::ExhaustedWalkScale(number("scale"), level)) } };
+	} else if (function == "shield-helps") {
+		return { { "helps", to_string(int(Rules5e::ShieldHelps(number("total"), number("ac"), number("bonus")))) } };
 	} else if (function == "bloodied") {
 		return { { "bloodied", to_string(int(Rules5e::IsBloodied(number("hp"), number("max")))) } };
 	} else if (function == "death-save") {

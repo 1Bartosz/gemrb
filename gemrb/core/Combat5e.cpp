@@ -234,6 +234,11 @@ namespace Combat5e {
 		displaymsg->DisplayStringName(std::move(message), GUIColors::WHITE, &attacker);
 	}
 
+	int MeleeReach(const WeaponInfo& weapon)
+	{
+		return weapon.extHeader->RechargeFlags & ITEM_REACH5E ? 10 : 5;
+	}
+
 	static bool Within5Feet(const Actor& attacker, const WeaponInfo& weapon, const Actor& target)
 	{
 		if (!(weapon.wflags & WEAPON_RANGED) && !(weapon.extHeader->RechargeFlags & ITEM_REACH5E)) return true;
@@ -283,11 +288,11 @@ namespace Combat5e {
 	};
 
 	// attacker: null for traps
-	static Rules5e::AttackResult RollToHit(const Actor* attacker, const Actor& target, const AttackSource& source)
+	static Rules5e::AttackResult RollToHit(const Actor* attacker, Actor& target, const AttackSource& source)
 	{
 		int exhaustion = attacker ? -Rules5e::ExhaustionPenalty(ExhaustionLevel(*attacker)) : 0;
 		int bonus = source.ability + source.proficiency + source.item + source.other + exhaustion;
-		int armorClass = target.AC.GetTotal();
+		int armorClass = target.AC.GetTotal() + target.round5e.shield;
 
 		unsigned int attackerConditions = attacker ? GetAttackerConditions(*attacker, target) : 0;
 		if (attacker && attacker->IsInvisibleTo(&target, 3)) attackerConditions |= Rules5e::Invisible;
@@ -301,6 +306,12 @@ namespace Combat5e {
 		// a critical hit becomes a normal one
 		bool averted = target.inventory.ProvidesCriticalAversion();
 		if (averted && result == Rules5e::AttackResult::Critical) result = Rules5e::AttackResult::Hit;
+
+		if (result == Rules5e::AttackResult::Hit && roll.result < 20) {
+			int shield = ReactWithShield(target, outcome.total, armorClass);
+			armorClass += shield;
+			if (shield) result = Rules5e::AttackResult::Miss;
+		}
 
 		const char* resultName = "miss";
 		if (result == Rules5e::AttackResult::Hit) resultName = "hit";
@@ -319,7 +330,7 @@ namespace Combat5e {
 		return (attacker.InParty ? 0 : attacker.ToHit.GetBase()) + attacker.ToHit.GetFxBonus() + Stat(attacker, IE_HITBONUS);
 	}
 
-	Attack RollAttack(const Actor& attacker, const WeaponInfo& weapon, const Actor& target)
+	Attack RollAttack(const Actor& attacker, const WeaponInfo& weapon, Actor& target, const char* kind)
 	{
 		const ITMExtHeader& header = *weapon.extHeader;
 		const ieDword weaponFlags = weapon.hasLauncher ? weapon.launcherFlags : header.RechargeFlags;
@@ -339,7 +350,7 @@ namespace Combat5e {
 
 		int proficiency = WeaponProficiency(attacker, weaponFlags, weapon.wflags & WEAPON_FINESSE);
 		int item = static_cast<ieWordSigned>(header.THAC0Bonus) + weapon.launcherTHAC0Bonus;
-		AttackSource source { "weapon", weapon.item->Name, ability, proficiency, item, OtherAttackBonus(attacker),
+		AttackSource source { kind, weapon.item->Name, ability, proficiency, item, OtherAttackBonus(attacker),
 				      bool(weapon.wflags & WEAPON_RANGED), Within5Feet(attacker, weapon, target) };
 		Rules5e::AttackResult result = RollToHit(&attacker, target, source);
 		if (result == Rules5e::AttackResult::Miss) return { result, 0 };
@@ -367,7 +378,7 @@ namespace Combat5e {
 		return Rules5e::AbilityModifier(Stat(*caster, abilityStats[ability - 1]));
 	}
 
-	Rules5e::AttackResult RollSpellAttack(const Actor* caster, const Actor& target, const ResRef& spell, bool melee, int fixedBonus)
+	Rules5e::AttackResult RollSpellAttack(const Actor* caster, Actor& target, const ResRef& spell, bool melee, int fixedBonus)
 	{
 		AttackSource source { "spell", spell, 0, 0, 0, 0, !melee, melee };
 		if (caster && !melee) source.within5Feet = WithinPersonalRange(caster, &target, 5);

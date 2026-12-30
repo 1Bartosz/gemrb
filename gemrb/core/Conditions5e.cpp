@@ -238,7 +238,7 @@ namespace Combat5e {
 		return !Rules5e::IsIncapacitated(GetConditions(actor));
 	}
 
-	static bool AreEnemies(const Actor& first, const Actor& second)
+	bool AreEnemies(const Actor& first, const Actor& second)
 	{
 		auto isGood = [](const Actor& actor) { return actor.GetStat(IE_EA) <= EA_GOODCUTOFF; };
 		auto isEvil = [](const Actor& actor) { return actor.GetStat(IE_EA) >= EA_EVILCUTOFF; };

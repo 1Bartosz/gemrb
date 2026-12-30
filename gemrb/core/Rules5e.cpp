@@ -227,6 +227,11 @@ namespace Rules5e {
 		return damage - std::max(hitPoints, 0) >= maximum;
 	}
 
+	bool ShieldHelps(int total, int armorClass, int bonus)
+	{
+		return total >= armorClass && total < armorClass + bonus;
+	}
+
 	int ConcentrationDC(int damage)
 	{
 		return std::min(std::max(damage / 2, 10), 30);

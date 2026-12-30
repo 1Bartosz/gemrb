@@ -3811,6 +3811,9 @@ void Actor::CommandActor(Action* action, bool clearPath)
 {
 	ClearActions(); // stop what you were doing
 	if (clearPath) ClearPath(true);
+	// IWD5E: only orders of the player provoke opportunity attacks
+	movement5e.ordered = true;
+	if (action) action->flags |= ACF_PLAYER5E;
 	AddAction(action); // now do this new thing
 
 	// pst uses a slider in lieu of buttons, so the frequency value is off by 1
@@ -6700,7 +6703,34 @@ void Actor::DoStep(unsigned int newWalkScale, ieDword time)
 			return;
 		}
 	}
+	// IWD5E: leaving the reach of an enemy
+	std::vector<Actor*> threats;
+	if (Combat5e::Enabled() && GetPath()) threats = Combat5e::FindThreats(*this);
 	Movable::DoStep(newWalkScale, time);
+	if (!threats.empty()) Combat5e::LeaveReach(*this, threats); // IWD5E
+}
+
+// IWD5E: outside of the action queue and of the attacks of this round
+void Actor::OpportunityAttack5e(Actor& target)
+{
+	if (!InParty && target.IsPartyMember()) core->GetGame()->PartyAttack = true;
+	target.AttackedBy(this);
+	SetOrientation(Pos, target.Pos, false);
+
+	bool leftHand = std::exchange(usedLeftHand, false);
+	const WeaponInfo& wi = weaponInfo[0];
+	PlaySwingSound(wi);
+	Combat5e::Attack attack = Combat5e::RollAttack(*this, wi, target, "opportunity");
+	if (attack.result != Rules5e::AttackResult::Miss) {
+		ieDword flags = UI_NOAURA | UI_IMMEDIATE5E;
+		if (attack.result == Rules5e::AttackResult::Critical) flags |= UI_CRITICAL;
+		// the animation of a hit in progress goes on
+		if (attackProjectile) flags |= UI_SILENT;
+		UseItem(wi.slot, -1, &target, flags, attack.damage);
+	} else if (!attackProjectile) {
+		SetStance(AttackStance);
+	}
+	usedLeftHand = leftHand;
 }
 
 ieDword Actor::GetNumberOfAttacks()
@@ -9965,6 +9995,12 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 			fxqueue.AddWeaponEffects(&pro->GetEffects(), fx_melee_ref, param2);
 			// ignore timestop
 			pro->TFlags |= PTF_TIMELESS;
+		}
+		if (flags & UI_IMMEDIATE5E) { // IWD5E
+			Actor* victim = area->GetActorByGlobalID(tar->GetGlobalID());
+			if (victim) core->ApplyEffectQueue(&pro->GetEffects(), victim, this, victim->Pos);
+			delete pro;
+			return true;
 		}
 		// IWD5E: the previous hit is still waiting for its frame: now or never
 		if (attackProjectile && Combat5e::Enabled()) LaunchAttackProjectile();

@@ -1245,6 +1245,10 @@ def ActionStopPressed ():
 		GemRB.ClearActions (i)
 	return
 
+# IWD5E: leave the enemies without opportunity attacks
+def ActionDisengagePressed ():
+	GemRB.ApplyEffect (GemRB.GameGetFirstSelectedActor (), "5e:Disengage", 0, 0)
+
 def ActionTalkPressed ():
 	GemRB.GameControlSetTargetMode (TARGET_MODE_TALK, GA_NO_DEAD | GA_NO_ENEMY | GA_NO_HIDDEN)
 
@@ -1277,6 +1281,12 @@ def SetupControls (Window, pc, actionOffset, customBar = None):
 	pcStats = GemRB.GetPCStats (pc) # will be None for summons, familiars!
 	invInfo = GemRB.GetInventoryInfo (pc)
 	fistDrawn = True
+	# IWD5E: a free slot, otherwise the last quick item; it stays available with "use item"
+	if GemRB.GetVar ("5eRules") and pcStats:
+		actionRow = list(actionRow)
+		free = ACT_NONE if ACT_NONE in actionRow else ACT_QSLOT3
+		if free in actionRow:
+			actionRow[actionRow.index (free)] = ACT_DISENGAGE
 
 	for i in range(GUIBT_COUNT):
 		btn = Window.GetControl (i + actionOffset)
@@ -1340,6 +1350,9 @@ def SetupActionButton (pc, action, btn, i, pcStats, invInfo):
 	global fistDrawn
 
 	state = IE_GUI_BUTTON_UNPRESSED
+	if action == ACT_DISENGAGE: # IWD5E
+		btn.SetTooltip ("Disengage")
+		return state
 	magicSlot = invInfo["MagicSlot"]
 	fistSlot = invInfo["FistSlot"]
 	usedslot = invInfo["UsedSlot"]

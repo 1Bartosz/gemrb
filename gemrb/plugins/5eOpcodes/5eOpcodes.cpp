@@ -117,6 +117,20 @@ static int fx_stabilize(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	return FX_NOT_APPLIED;
 }
 
+// 0x169 5e:Disengage, the action of the button
+static int fx_disengage(Scriptable* /*Owner*/, Actor* target, Effect* /*fx*/)
+{
+	if (target) Combat5e::OrderDisengage(*target);
+	return FX_NOT_APPLIED;
+}
+
+// 0x16A 5e:Shield, parameter1: bonus to armor class until the next round of the target
+static int fx_shield(Scriptable* /*Owner*/, Actor* target, Effect* fx)
+{
+	if (target) Combat5e::RaiseShield(*target, static_cast<int>(fx->Parameter1));
+	return FX_NOT_APPLIED;
+}
+
 // 0x166 5e:Resistance, parameter1: Rules5e::Resistance, parameter2: bit of the damage type
 static int fx_resistance(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
@@ -141,6 +155,8 @@ static EffectDesc effectnames[] = {
 	EffectDesc("5e:Resistance", fx_resistance, 0, -1),
 	EffectDesc("5e:Regeneration", fx_regeneration, 0, -1),
 	EffectDesc("5e:Stabilize", fx_stabilize, 0, -1),
+	EffectDesc("5e:Disengage", fx_disengage, 0, -1),
+	EffectDesc("5e:Shield", fx_shield, 0, -1),
 	EffectDesc("5e:Exhaustion", fx_exhaustion, 0, -1),
 	EffectDesc(nullptr, nullptr, 0, 0)
 };

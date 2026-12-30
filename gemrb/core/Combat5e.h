@@ -45,10 +45,13 @@ namespace Combat5e {
 
 	bool Enabled();
 	int ProficiencyBonus(const Actor& actor);
-	Attack RollAttack(const Actor& attacker, const WeaponInfo& weapon, const Actor& target);
+	// feet; the ranges of the game's melee weapons only say how close to stand
+	int MeleeReach(const WeaponInfo& weapon);
+	// kind: for the log; the target may react
+	Attack RollAttack(const Actor& attacker, const WeaponInfo& weapon, Actor& target, const char* kind = "weapon");
 
 	// caster: null for traps; a fixed bonus replaces ability and proficiency
-	GEM_EXPORT Rules5e::AttackResult RollSpellAttack(const Actor* caster, const Actor& target, const ResRef& spell, bool melee, int fixedBonus);
+	GEM_EXPORT Rules5e::AttackResult RollSpellAttack(const Actor* caster, Actor& target, const ResRef& spell, bool melee, int fixedBonus);
 
 	// how much the best worn armor or armor spell adds to natural armor class and dexterity
 	int ArmorBonus(const Actor& actor);

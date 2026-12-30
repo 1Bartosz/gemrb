@@ -112,6 +112,9 @@ namespace Rules5e {
 	// damage that is left after losing the last hit point
 	GEM_EXPORT bool IsMassiveDamage(int hitPoints, int damage, int maximum);
 
+	// worth a reaction: the bonus turns the hit into a miss
+	GEM_EXPORT bool ShieldHelps(int total, int armorClass, int bonus);
+
 	// exhaustion has the levels 0-6
 	constexpr int DeadlyExhaustion = 6;
 	// subtracted from every d20 roll
