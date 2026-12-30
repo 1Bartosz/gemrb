@@ -1960,6 +1960,9 @@ def RentConfirm (Window0):
 	if RentConfirmWindow:
 		RentConfirmWindow.Close ()
 	if info["Error"]:
+		# IWD5E: nobody pays for a long rest that is not possible yet
+		if GemRB.GetVar ("5eRules"):
+			GemRB.GameSetPartyGold (Gold)
 		# notify why resting isn't possible
 		ErrorWindow (info["ErrorMsg"])
 

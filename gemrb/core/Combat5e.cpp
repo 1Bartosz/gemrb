@@ -120,6 +120,7 @@ namespace Combat5e {
 		int castingAbility = 0; // the values of IE_CASTINGABILITY5E
 		bool simpleWeapons = false;
 		Rules5e::MartialAccess martialWeapons = Rules5e::MartialAccess::None;
+		int hitDie = 8;
 	};
 
 	static ClassProficiencies LoadClassProficiencies(const std::string& className)
@@ -133,6 +134,7 @@ namespace Combat5e {
 		result.known = true;
 		result.saves = table->QueryFieldUnsigned<unsigned int>(row, table->GetColumnIndex("SAVES"));
 		result.castingAbility = table->QueryFieldSigned<int>(row, table->GetColumnIndex("CASTING"));
+		result.hitDie = table->QueryFieldSigned<int>(row, table->GetColumnIndex("HITDIE"));
 		result.simpleWeapons = table->QueryFieldSigned<int>(row, table->GetColumnIndex("SIMPLE")) != 0;
 		result.martialWeapons = Rules5e::MartialAccess(table->QueryFieldSigned<int>(row, table->GetColumnIndex("MARTIAL")));
 		return result;
@@ -152,6 +154,11 @@ namespace Combat5e {
 			Log(COMBAT, "5e", "warn actor={} reason=class-not-converted class={}", actor.GetGlobalID(), classID);
 		}
 		return entry->second;
+	}
+
+	int HitDie(const Actor& actor)
+	{
+		return GetClassProficiencies(actor).hitDie;
 	}
 
 	// weaponFlags: of the weapon itself, for ammunition of its launcher

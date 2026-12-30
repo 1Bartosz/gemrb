@@ -118,7 +118,8 @@ enum RestChecks {
 	Scattered = 2, // is the party together?
 	InControl = 4, // are pcs controllable?
 	Enemies = 8,
-	NoRepeats = 16 // disable Rest until healed
+	NoRepeats = 16, // disable Rest until healed
+	Short5e = 32 // IWD5E: a short rest
 };
 
 // Song types, index in ARE song section (hardcoded and in musics.ids for scripts (iwd))

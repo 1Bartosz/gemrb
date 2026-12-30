@@ -45,6 +45,8 @@ namespace Combat5e {
 
 	bool Enabled();
 	int ProficiencyBonus(const Actor& actor);
+	// of the class of a party member
+	int HitDie(const Actor& actor);
 	// feet; the ranges of the game's melee weapons only say how close to stand
 	int MeleeReach(const WeaponInfo& weapon);
 	// kind: for the log; the target may react

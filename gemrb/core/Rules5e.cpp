@@ -232,6 +232,17 @@ namespace Rules5e {
 		return total >= armorClass && total < armorClass + bonus;
 	}
 
+	bool WorthHitDie(int missing, int die, int constitution)
+	{
+		// both sides twice, the average is (die + 1) / 2
+		return missing > 0 && 2 * missing >= die + 1 + 2 * constitution;
+	}
+
+	int HitDieHealing(int roll, int constitution)
+	{
+		return std::max(roll + constitution, 1);
+	}
+
 	int ConcentrationDC(int damage)
 	{
 		return std::min(std::max(damage / 2, 10), 30);

@@ -29,6 +29,7 @@
 #include "Interface.h"
 #include "Item.h"
 #include "Map.h"
+#include "Rest5e.h"
 #include "Rules5e.h"
 #include "Spell.h"
 #include "Spells5e.h"
@@ -439,6 +440,7 @@ namespace Combat5e {
 		// the days before it are over, also when the time passed all at once
 		actor.locals[VAR_LONG_REST] = Now();
 		actor.locals[VAR_DAYS_AWAKE] = 0;
+		RestoreHitDice(actor);
 		ChangeExhaustion(actor, -1, nullptr);
 		RemoveTemporaryHP(actor);
 	}

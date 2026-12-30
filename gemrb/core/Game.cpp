@@ -27,6 +27,7 @@
 #include "strrefs.h"
 
 #include "Combat5e.h" // IWD5E
+#include "Rest5e.h" // IWD5E
 #include "DisplayMessage.h"
 #include "GameData.h"
 #include "IniSpawn.h"
@@ -1777,6 +1778,7 @@ bool Game::CanPartyRest(RestChecks checks, ieStrRef* err) const
 
 	if (checks & RestChecks::InControl) {
 		for (const auto& pc : PCs) {
+			if (Combat5e::IsDown(*pc)) continue; // IWD5E: the others can rest
 			if (pc->GetStat(IE_STATE_ID) & STATE_MINDLESS || pc->GetStat(IE_CHECKFORBERSERK)) {
 				// You cannot rest at this time because you do not have control of all your party members
 				*err = DisplayMessage::GetStringReference(HCStrings::CantRestNoControl);
@@ -1808,6 +1810,14 @@ bool Game::CanPartyRest(RestChecks checks, ieStrRef* err) const
 			*err = DisplayMessage::GetStringReference(HCStrings::CantRestMonsters);
 			return false;
 		}
+	}
+
+	// IWD5E: the place matters for long rests, inns come without the area check
+	if (Combat5e::Enabled()) {
+		bool isShort = checks & RestChecks::Short5e;
+		if (!Combat5e::CanRest(*area, isShort, !(checks & RestChecks::Area))) return false;
+		auto rule = Combat5e::GetRestRule(*area);
+		if (rule == Combat5e::RestRule::Safe || rule == Combat5e::RestRule::Allowed) return true;
 	}
 
 	//rest check, if PartyRested should be set, area should return true
@@ -1943,11 +1953,25 @@ bool Game::RestParty(RestChecks checks, int dream, int hp)
 	ieDword allowRepeatedRests = restUntilHealed && !(checks & RestChecks::NoRepeats);
 	bool interrupted = false;
 	int hours = 8;
-	interrupted = !RestPartyInternal(checks, hp, hours);
-	if (interrupted && hours != 8) return false; // true interrupt
+	// IWD5E: a long rest restores everything, there is no need to repeat it
+	if (Combat5e::Enabled()) {
+		bool isShort = checks & RestChecks::Short5e;
+		bool inn = !(checks & RestChecks::Area);
+		if (!Combat5e::RestParty(*GetCurrentArea(), isShort, inn, checks == RestChecks::NoCheck) || isShort) {
+			core->SetEventFlag(EF_ACTION);
+			return false;
+		}
+		hp = 0;
+		allowRepeatedRests = 0;
+	} else {
+		interrupted = !RestPartyInternal(checks, hp, hours);
+		if (interrupted && hours != 8) return false; // true interrupt
+	}
 
 	// rest again?
-	if (hp == 0 || !allowRepeatedRests) {
+	if (Combat5e::Enabled()) {
+		// IWD5E: nobody has cast anything
+	} else if (hp == 0 || !allowRepeatedRests) {
 		// Healing spells cast on rest.
 		ieStrRef restedMsg = DisplayMessage::GetStringReference(HCStrings::HealingRest);
 		displaymsg->DisplayString(restedMsg, GUIColors::WHITE, STRING_FLAGS::NONE);

@@ -41,6 +41,7 @@
 #include "PluginMgr.h"
 #include "Projectile.h"
 #include "RNG.h"
+#include "Rest5e.h" // IWD5E
 #include "SaveGameIterator.h"
 #include "ScriptedAnimation.h"
 #include "TileMap.h"
@@ -751,6 +752,7 @@ void Map::UpdateScripts()
 
 		// IWD5E: also for the helpless ones, they may have a save at the end of the round
 		if (Combat5e::Enabled()) {
+			Combat5e::NoteEnemy(*this, *actor);
 			Combat5e::UpdateHealth(*actor);
 			Combat5e::UpdateConditions(*actor);
 			Combat5e::UpdateConcentration(*actor);
@@ -2797,10 +2799,12 @@ Priority Map::SetPriority(Actor* actor, bool& hostilesNew, ieDword gameTime) con
 	ieDword stance = actor->GetStance();
 	ieDword internalFlag = actor->GetInternalFlag();
 	bool scheduled = actor->Schedule(gameTime, false);
+	// IWD5E: who lies on the ground is not always dead
+	bool lyingAlive = Combat5e::Enabled() && !(actor->GetStat(IE_STATE_ID) & STATE_DEAD) && !(internalFlag & IF_REALLYDIED);
 
 	Priority priority;
 	if (internalFlag & IF_ACTIVE) {
-		if (stance == IE_ANI_TWITCH && (internalFlag & IF_IDLE)) {
+		if (stance == IE_ANI_TWITCH && (internalFlag & IF_IDLE) && !lyingAlive) {
 			priority = Priority::Display; // only draw
 		} else if (scheduled) {
 			priority = Priority::RunScripts; // run scripts and display
@@ -2812,7 +2816,7 @@ Priority Map::SetPriority(Actor* actor, bool& hostilesNew, ieDword gameTime) con
 			hostilesNew |= HandleAutopauseForVisible(actor, !hostilesVisible);
 		}
 		// dead actors are always visible on the map, but run no scripts
-	} else if (stance == IE_ANI_TWITCH || stance == IE_ANI_DIE) {
+	} else if ((stance == IE_ANI_TWITCH || stance == IE_ANI_DIE) && !lyingAlive) {
 		priority = Priority::Display;
 	} else {
 		bool visible = IsVisible(actor->Pos);
@@ -3478,7 +3482,7 @@ current) is compared against (party level * rest header difficulty). If it's
 greater, the spawning is aborted. If all the other conditions are true, at
 least one creature is summoned, regardless the difficulty cap.
 */
-int Map::CheckRestInterruptsAndPassTime(const Point& pos, int hours, int day)
+int Map::CheckRestInterruptsAndPassTime(const Point& pos, int hours, int day, bool* interrupted)
 {
 	Game* game = core->GetGame();
 	if (!RestHeader.CreatureNum || !RestHeader.Enabled || !RestHeader.Maximum) {
@@ -3515,6 +3519,7 @@ int Map::CheckRestInterruptsAndPassTime(const Point& pos, int hours, int day)
 			}
 		}
 
+		if (interrupted) *interrupted = true; // IWD5E
 		return hours - step;
 	}
 
@@ -3537,6 +3542,7 @@ int Map::CheckRestInterruptsAndPassTime(const Point& pos, int hours, int day)
 				break;
 			}
 		}
+		if (interrupted) *interrupted = true; // IWD5E
 		return hours - i;
 	}
 	return 0;

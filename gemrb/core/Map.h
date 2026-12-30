@@ -599,7 +599,8 @@ public:
 	unsigned int GetMapNoteCount() const { return (unsigned int) mapnotes.size(); }
 	//restheader
 	/* May spawn creature(s), returns the remaining number of (unrested) hours for interrupted rest */
-	int CheckRestInterruptsAndPassTime(const Point& pos, int hours, int day);
+	// IWD5E: interrupted, because the hours that are left can be 0
+	int CheckRestInterruptsAndPassTime(const Point& pos, int hours, int day, bool* interrupted = nullptr);
 	/* Spawns creature(s) in radius of position */
 	ScriptID SpawnCreature(const Point& pos, const ResRef& creResRef, const Size& radius = Size(), ieWord rwdist = 0, int* difficulty = nullptr, unsigned int* creCount = nullptr);
 

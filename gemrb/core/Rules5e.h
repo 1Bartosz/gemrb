@@ -96,6 +96,10 @@ namespace Rules5e {
 	// ability: 0-5 = str, dex, con, int, wis, cha
 	GEM_EXPORT SaveModifiers ConditionSaveModifiers(unsigned int conditions, int ability);
 
+	// hit dice of a short rest: worth it if the average roll is not wasted
+	GEM_EXPORT bool WorthHitDie(int missing, int die, int constitution);
+	GEM_EXPORT int HitDieHealing(int roll, int constitution);
+
 	GEM_EXPORT bool IsBloodied(int hitPoints, int maximum);
 
 	struct DeathSave {

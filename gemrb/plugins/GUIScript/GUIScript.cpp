@@ -39,6 +39,7 @@
 #include "PythonConversions.h"
 #include "PythonErrors.h"
 #include "RNG.h"
+#include "Rest5e.h" // IWD5E
 #include "SaveGameIterator.h"
 #include "Spell.h"
 #include "TileMap.h"
@@ -11589,7 +11590,7 @@ scattered). It is possible to play a movie or dream too.\n\
 \n\
 **Return value:** dict\n\
   * Error: True if resting was prevented by one of the checks\n\
-  * ErrorMsg: a strref with a reason for the error\n\
+  * ErrorMsg: a strref with a reason for the error, a text for the 5e reasons\n\
   * Cutscene: True if a cutscene needs to run\n\
 ");
 
@@ -11606,6 +11607,7 @@ static PyObject* GemRB_RestParty(PyObject* /*self*/, PyObject* args)
 	// - resting in inns: popup a GUISTORE error window with the reason
 	PyObject* dict = PyDict_New();
 	ieStrRef err = ieStrRef::INVALID;
+	Combat5e::TakeRestRefusal(); // IWD5E: forget the last one
 	bool cannotRest = !game->CanPartyRest((RestChecks) flags, &err);
 	// fall back to the generic: you may not rest at this time
 	if (err == ieStrRef::INVALID) {
@@ -11617,12 +11619,20 @@ static PyObject* GemRB_RestParty(PyObject* /*self*/, PyObject* args)
 	}
 	PyDict_SetItemString(dict, "Error", DecRef(PyBool_FromLong, cannotRest));
 	if (cannotRest) {
-		PyDict_SetItemString(dict, "ErrorMsg", DecRef(PyLong_FromStrRef, err));
+		// IWD5E: these reasons are not in the game's texts
+		String refusal = Combat5e::TakeRestRefusal();
+		if (refusal.empty()) {
+			PyDict_SetItemString(dict, "ErrorMsg", DecRef(PyLong_FromStrRef, err));
+		} else {
+			PyObject* text = PyString_FromStringObj(refusal);
+			PyDict_SetItemString(dict, "ErrorMsg", text);
+			Py_DecRef(text);
+		}
 		PyDict_SetItemString(dict, "Cutscene", DecRef(PyBool_FromLong, 0));
 	} else {
 		PyDict_SetItemString(dict, "ErrorMsg", DecRef(PyLong_FromLong, -1));
 		// all is well, so do the actual resting
-		RestChecks remainingFlags = static_cast<RestChecks>(flags & (RestChecks::Area | RestChecks::NoRepeats));
+		RestChecks remainingFlags = static_cast<RestChecks>(flags & (RestChecks::Area | RestChecks::NoRepeats | RestChecks::Short5e));
 		PyDict_SetItemString(dict, "Cutscene", DecRef(PyBool_FromLong, game->RestParty(remainingFlags, dream, hp)));
 	}
 

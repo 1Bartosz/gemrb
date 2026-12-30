@@ -269,6 +269,25 @@ def SetupButtonBorders (Button):
 def MinimizePortraits(): #bg2
 	GemRB.GameSetScreenFlags(GS_PORTRAITPANE, OP_OR)
 
+# IWD5E: above the other buttons; in the smallest windows there is only the right click on Rest
+def CreateShortRestButton (Window):
+	Rest = Window.GetControl (8)
+	Rest.OnRightPress (GUICommonWindows.ShortRestPress)
+	Rest.SetTooltip ("Long rest (right click: short rest)")
+
+	frame = Rest.GetFrame ()
+	y = Window.GetControl (6).GetFrame ()["y"] - frame["h"] - 1
+	last = Window.GetControl (5).GetFrame ()
+	if y < last["y"] + last["h"]:
+		return
+	Button = Window.CreateButton (9, frame["x"], y, frame["w"], frame["h"])
+	Button.SetSprites ("GUIRSBUT", 0,0,1,0,0)
+	Button.SetText ("1 h")
+	Button.SetFlags (IE_GUI_BUTTON_ALIGN_TOP | IE_GUI_BUTTON_ALIGN_ANCHOR, OP_OR)
+	Button.SetAnchor (0, 4) # over the closed eye
+	Button.SetTooltip ("Short rest")
+	Button.OnPress (GUICommonWindows.ShortRestPress)
+
 def OpenPortraitWindow (needcontrols=0, pos=WINDOW_RIGHT|WINDOW_VCENTER):
 	#take care, this window is different in how/iwd
 	if GameCheck.HasHOW() and needcontrols:
@@ -300,6 +319,9 @@ def OpenPortraitWindow (needcontrols=0, pos=WINDOW_RIGHT|WINDOW_VCENTER):
 
 				pos = pos - 37
 				Window.CreateButton (6, 6, pos, 27, 36)
+
+		if GemRB.GetVar ("5eRules"):
+			CreateShortRestButton (Window)
 
 		# AI
 		Button = Window.GetControl (6)

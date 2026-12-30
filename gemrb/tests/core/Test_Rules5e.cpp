@@ -122,6 +122,10 @@ static Fields EvaluateDefense(const std::string& function, const Fields& input)
 			 { "scale", to_string(Rules5e::ExhaustedWalkScale(number("scale"), level)) } };
 	} else if (function == "shield-helps") {
 		return { { "helps", to_string(int(Rules5e::ShieldHelps(number("total"), number("ac"), number("bonus")))) } };
+	} else if (function == "hit-die") {
+		int constitution = number("con");
+		return { { "worth", to_string(int(Rules5e::WorthHitDie(number("missing"), number("die"), constitution))) },
+			 { "healed", to_string(Rules5e::HitDieHealing(number("roll"), constitution)) } };
 	} else if (function == "bloodied") {
 		return { { "bloodied", to_string(int(Rules5e::IsBloodied(number("hp"), number("max")))) } };
 	} else if (function == "death-save") {

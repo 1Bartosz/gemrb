@@ -701,6 +701,20 @@ def RestPress ():
 		# ensure the scripts run before the actual rest
 		GemRB.SetTimedEvent (RealRestPress, 2)
 
+# IWD5E: an hour instead of eight, without dreams
+def ShortRestPress ():
+	CloseTopWindow ()
+	info = GemRB.RestParty (15 | 32, -1, 1)
+	if info["Error"]:
+		DisplayRestError (info["ErrorMsg"])
+
+# IWD5E: the 5e reasons are texts, not strrefs
+def DisplayRestError (message):
+	if isinstance (message, str):
+		GemRB.GetView ("MsgSys", 0).Append ("[color=ff0000]" + message + "[/color]\n")
+	else:
+		GemRB.DisplayString (message, ColorRed)
+
 def RealRestPress ():
 	# only bg2 has area-based rest movies
 	# outside movies start at 2, 1 is for inns
@@ -717,7 +731,7 @@ def RealRestPress ():
 			Button.OnPress (Window.Close)
 			Window.ShowModal (MODAL_SHADOW_GRAY)
 		else:
-			GemRB.DisplayString (info["ErrorMsg"], ColorRed)
+			DisplayRestError (info["ErrorMsg"])
 
 	return
 
