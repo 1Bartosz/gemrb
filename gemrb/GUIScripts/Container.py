@@ -17,6 +17,7 @@
 #
 
 import GemRB
+import BarSides # IWD5E
 import GameCheck
 import GUIClasses
 import GUICommon
@@ -141,6 +142,7 @@ def OpenContainerWindow ():
 
 	ContainerWindow = Window = GemRB.LoadWindow (8, GUICommon.GetWindowPack(), WINDOW_BOTTOM|WINDOW_HCENTER)
 	ContainerWindow.SetEventProxy(GUICommon.GameControl)
+	BarSides.CoverContainer (Window) # IWD5E
 
 	# fix wrong height in the guiw10.chu and reposition
 	# that chu is also used as a base for some arbitrary resolutions
@@ -245,6 +247,7 @@ def CloseContainerWindow ():
 		GemRB.GetView ("MSGWIN").SetVisible (True)
 		if GemRB.GetView ("ACTWIN"):
 			GemRB.GetView ("ACTWIN").SetVisible (True)
+		BarSides.Restore () # IWD5E
 	SetGameGUIHidden(HideOnClose)
 
 	Table = GemRB.LoadTable ("containr")

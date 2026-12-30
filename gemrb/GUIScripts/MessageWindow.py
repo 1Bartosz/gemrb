@@ -22,6 +22,7 @@
 
 import GemRB
 import ActionsWindow as ActionsWindowModule
+import BarSides # IWD5E
 import GameCheck
 import GUICommon
 import GUICommonWindows
@@ -75,6 +76,7 @@ def OnLoad():
 	PortraitWin = PortraitWindow.OpenPortraitWindow(1)
 	PortraitWin.AddAlias("HIDE_CUT", 3)
 	PortraitWin.AddAlias("NOT_DLG", 2)
+	BarSides.Create () # IWD5E: fill the gaps next to the bars
 
 	Button = ActionsWindow.GetControl (60)
 	if Button:
@@ -180,6 +182,7 @@ def SetMWSize(size, GSFlags):
 	frame['h'] = WinSizes[size]
 	MessageWindow.SetFrame (frame)
 	MessageWindow.SetBackground (MWinBG(size))
+	BarSides.CoverBars (MWinBG(size)) # IWD5E
 
 	GemRB.GameSetScreenFlags (size + GSFlags, OP_SET)
 
