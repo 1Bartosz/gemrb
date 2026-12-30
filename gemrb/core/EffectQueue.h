@@ -238,6 +238,8 @@ public:
 	bool RemoveEffect(const Effect* fx);
 
 	int AddAllEffects(Actor* target, const Point& dest);
+	// IWD5E: rolls dice of damage and healing now, so all targets of an area get the same
+	void RollDice();
 	void ApplyAllEffects(Actor* target);
 	/** remove effects marked for removal */
 	void Cleanup();

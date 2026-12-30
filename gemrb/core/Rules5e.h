@@ -139,6 +139,9 @@ namespace Rules5e {
 	GEM_EXPORT bool IsResistance(int value);
 	// sources do not add up; the order does not matter
 	GEM_EXPORT int CombineResistances(int first, int second);
+	// the 4 bits that creatures have for the damage types that IE does not know
+	GEM_EXPORT int ResistanceFromCode(unsigned int code);
+	GEM_EXPORT unsigned int ResistanceToCode(int value);
 	// other values than the ones above change nothing
 	GEM_EXPORT int ApplyResistance(int damage, int resistance);
 
@@ -147,6 +150,18 @@ namespace Rules5e {
 
 	GEM_EXPORT int DamageDiceCount(int count, bool critical);
 	GEM_EXPORT int DamageTotal(int dice, int bonus);
+
+	// constitution save after damage; the damage counts before temporary hit points
+	GEM_EXPORT int ConcentrationDC(int damage);
+
+	struct AbsorbedDamage {
+		int temporary; // hit points that are left
+		int damage; // for the real hit points
+	};
+
+	GEM_EXPORT AbsorbedDamage AbsorbDamage(int temporary, int damage);
+	// true if new temporary hit points replace the old ones, they never add up
+	GEM_EXPORT bool ReplacesTemporaryHP(int current, int added);
 
 	// the animation follows the clock and can skip the frame of the blow, or even start again
 	GEM_EXPORT bool HitFrameReached(unsigned int previous, unsigned int current, unsigned int hitFrame);

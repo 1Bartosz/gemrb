@@ -26,6 +26,8 @@
 #include "Game.h"
 #include "Interface.h"
 #include "Round5e.h"
+#include "Spell.h"
+#include "Spells5e.h"
 
 #include "Scriptable/Actor.h"
 
@@ -73,6 +75,43 @@ static int fx_repeat_save(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	return FX_APPLIED;
 }
 
+// 0x162 5e:Concentration: on the caster, the spell is in SourceRef; Combat5e::Concentrate makes it
+static int fx_concentration(Scriptable* /*Owner*/, Actor* target, Effect* /*fx*/)
+{
+	return target ? FX_APPLIED : FX_NOT_APPLIED;
+}
+
+// 0x163 5e:TemporaryHP, parameter1 and dice: points
+static int fx_temporary_hp(Scriptable* /*Owner*/, Actor* target, Effect* fx)
+{
+	if (!target || !fx->Parameter1) return FX_NOT_APPLIED;
+	if (fx->FirstApply && !Combat5e::AddTemporaryHP(*target, *fx)) return FX_NOT_APPLIED;
+	return FX_APPLIED;
+}
+
+// 0x164 5e:SpellAttack, parameter1: fixed bonus (0: of the caster), parameter2: 0 ranged, 1 melee
+// the first effect of a spell, a miss ends the rest
+static int fx_spell_attack(Scriptable* /*Owner*/, Actor* target, Effect* fx)
+{
+	if (!target) return FX_NOT_APPLIED;
+	const Actor* caster = Scriptable::As<const Actor>(GetCasterObject());
+	// also a miss is an attack; hostile spells have told the target already
+	if (caster && caster != target && !(fx->SourceFlags & SF_HOSTILE)) target->AttackedBy(caster);
+
+	auto result = Combat5e::RollSpellAttack(caster, *target, fx->SourceRef, fx->Parameter2 == 1, static_cast<int>(fx->Parameter1));
+	if (result == Rules5e::AttackResult::Miss) return FX_ABORT;
+	if (result == Rules5e::AttackResult::Critical) Combat5e::ReportSpellCritical();
+	return FX_NOT_APPLIED;
+}
+
+// 0x166 5e:Resistance, parameter1: Rules5e::Resistance, parameter2: bit of the damage type
+static int fx_resistance(Scriptable* /*Owner*/, Actor* target, Effect* fx)
+{
+	if (!target) return FX_NOT_APPLIED;
+	Combat5e::AddResistance(*target, static_cast<int>(fx->Parameter2), static_cast<int>(fx->Parameter1));
+	return FX_APPLIED;
+}
+
 // 0x167 5e:Exhaustion, parameter1: change of the level
 static int fx_exhaustion(Scriptable* Owner, Actor* target, Effect* fx)
 {
@@ -83,6 +122,10 @@ static int fx_exhaustion(Scriptable* Owner, Actor* target, Effect* fx)
 static EffectDesc effectnames[] = {
 	EffectDesc("5e:Condition", fx_condition, 0, -1),
 	EffectDesc("5e:RepeatSave", fx_repeat_save, 0, -1),
+	EffectDesc("5e:Concentration", fx_concentration, 0, -1),
+	EffectDesc("5e:TemporaryHP", fx_temporary_hp, EFFECT_DICED, -1),
+	EffectDesc("5e:SpellAttack", fx_spell_attack, 0, -1),
+	EffectDesc("5e:Resistance", fx_resistance, 0, -1),
 	EffectDesc("5e:Exhaustion", fx_exhaustion, 0, -1),
 	EffectDesc(nullptr, nullptr, 0, 0)
 };

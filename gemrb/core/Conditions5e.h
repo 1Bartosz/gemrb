@@ -95,6 +95,8 @@ namespace Combat5e {
 	// also the other effects of the same spell from the same caster
 	GEM_EXPORT void MarkSpell(Actor& target, Effect& fx);
 
+	// all effects of a spell from the caster with this permanent number
+	void RemoveSpell(Actor& actor, const ResRef& spell, ieWord caster);
 	bool HasRepeatedSaves(const Actor& actor);
 	// at the end of the actor's round; a success removes the whole spell
 	void RollRepeatedSaves(Actor& actor);

@@ -20,6 +20,7 @@
 
 #include "Combat5e.h"
 
+#include "damages.h"
 #include "ie_stats.h"
 
 #include "DisplayMessage.h"
@@ -37,6 +38,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdlib>
+#include <iterator>
 #include <map>
 
 namespace GemRB {
@@ -268,6 +270,55 @@ namespace Combat5e {
 		return std::max(best - actor.AC.GetNatural() - dexterity, 0);
 	}
 
+	// what weapons and spells do differently
+	struct AttackSource {
+		const char* kind;
+		ResRef name;
+		int ability;
+		int proficiency;
+		int item;
+		int other;
+		bool ranged;
+		bool within5Feet;
+	};
+
+	// attacker: null for traps
+	static Rules5e::AttackResult RollToHit(const Actor* attacker, const Actor& target, const AttackSource& source)
+	{
+		int exhaustion = attacker ? -Rules5e::ExhaustionPenalty(ExhaustionLevel(*attacker)) : 0;
+		int bonus = source.ability + source.proficiency + source.item + source.other + exhaustion;
+		int armorClass = target.AC.GetTotal();
+
+		unsigned int attackerConditions = attacker ? GetAttackerConditions(*attacker, target) : 0;
+		if (attacker && attacker->IsInvisibleTo(&target, 3)) attackerConditions |= Rules5e::Invisible;
+		unsigned int targetConditions = GetConditions(target);
+		if (attacker && target.IsInvisibleTo(attacker, 3)) targetConditions |= Rules5e::Invisible;
+		Rules5e::AttackModifiers modifiers = Rules5e::ConditionModifiers(attackerConditions, targetConditions, source.within5Feet);
+		if (attacker && source.ranged && IsThreatened(*attacker)) modifiers.disadvantage = true;
+		D20Roll roll = RollD20(modifiers.advantage, modifiers.disadvantage);
+		Rules5e::AttackOutcome outcome = Rules5e::ResolveAttack(roll.result, bonus, armorClass, modifiers.autoCritical);
+		Rules5e::AttackResult result = outcome.result;
+		// a critical hit becomes a normal one
+		bool averted = target.inventory.ProvidesCriticalAversion();
+		if (averted && result == Rules5e::AttackResult::Critical) result = Rules5e::AttackResult::Hit;
+
+		const char* resultName = "miss";
+		if (result == Rules5e::AttackResult::Hit) resultName = "hit";
+		if (result == Rules5e::AttackResult::Critical) resultName = "crit";
+		Log(COMBAT, "5e", "attack actor={} target={} time={} kind={} weapon={} d20={} adv={} first={} second={} ability={} prof={} item={} other={} exh={} total={} ac={} autocrit={} averted={} result={}",
+		    attacker ? attacker->GetGlobalID() : 0, target.GetGlobalID(), core->GetGame()->GameTime, source.kind, source.name, roll.result, roll.advantage, roll.first, roll.second,
+		    source.ability, source.proficiency, source.item, source.other, exhaustion, outcome.total, armorClass, int(modifiers.autoCritical), int(averted), resultName);
+		if (attacker) DisplayAttack(*attacker, roll, outcome.total, armorClass, result);
+		return result;
+	}
+
+	// bonuses of effects to all attack rolls
+	static int OtherAttackBonus(const Actor& attacker)
+	{
+		// the base of party members comes from the adnd class tables
+		return (attacker.InParty ? 0 : attacker.ToHit.GetBase()) + attacker.ToHit.GetFxBonus() + Stat(attacker, IE_HITBONUS);
+	}
+
 	Attack RollAttack(const Actor& attacker, const WeaponInfo& weapon, const Actor& target)
 	{
 		const ITMExtHeader& header = *weapon.extHeader;
@@ -288,33 +339,9 @@ namespace Combat5e {
 
 		int proficiency = WeaponProficiency(attacker, weaponFlags, weapon.wflags & WEAPON_FINESSE);
 		int item = static_cast<ieWordSigned>(header.THAC0Bonus) + weapon.launcherTHAC0Bonus;
-		// the base of party members comes from the adnd class tables
-		int other = (attacker.InParty ? 0 : attacker.ToHit.GetBase()) + attacker.ToHit.GetFxBonus() + Stat(attacker, IE_HITBONUS);
-		int exhaustion = -Rules5e::ExhaustionPenalty(ExhaustionLevel(attacker));
-		int bonus = ability + proficiency + item + other + exhaustion;
-		int armorClass = target.AC.GetTotal();
-
-		unsigned int attackerConditions = GetAttackerConditions(attacker, target);
-		if (attacker.IsInvisibleTo(&target, 3)) attackerConditions |= Rules5e::Invisible;
-		unsigned int targetConditions = GetConditions(target);
-		if (target.IsInvisibleTo(&attacker, 3)) targetConditions |= Rules5e::Invisible;
-		Rules5e::AttackModifiers modifiers = Rules5e::ConditionModifiers(attackerConditions, targetConditions, Within5Feet(attacker, weapon, target));
-		if (weapon.wflags & WEAPON_RANGED && IsThreatened(attacker)) modifiers.disadvantage = true;
-		D20Roll roll = RollD20(modifiers.advantage, modifiers.disadvantage);
-		Rules5e::AttackOutcome outcome = Rules5e::ResolveAttack(roll.result, bonus, armorClass, modifiers.autoCritical);
-		int total = outcome.total;
-		Rules5e::AttackResult result = outcome.result;
-		// a critical hit becomes a normal one
-		bool averted = target.inventory.ProvidesCriticalAversion();
-		if (averted && result == Rules5e::AttackResult::Critical) result = Rules5e::AttackResult::Hit;
-
-		const char* resultName = "miss";
-		if (result == Rules5e::AttackResult::Hit) resultName = "hit";
-		if (result == Rules5e::AttackResult::Critical) resultName = "crit";
-		Log(COMBAT, "5e", "attack actor={} target={} time={} kind=weapon weapon={} d20={} adv={} first={} second={} ability={} prof={} item={} other={} exh={} total={} ac={} autocrit={} averted={} result={}",
-		    attacker.GetGlobalID(), target.GetGlobalID(), core->GetGame()->GameTime, weapon.item->Name, roll.result, roll.advantage, roll.first, roll.second,
-		    ability, proficiency, item, other, exhaustion, total, armorClass, int(modifiers.autoCritical), int(averted), resultName);
-		DisplayAttack(attacker, roll, total, armorClass, result);
+		AttackSource source { "weapon", weapon.item->Name, ability, proficiency, item, OtherAttackBonus(attacker),
+				      bool(weapon.wflags & WEAPON_RANGED), Within5Feet(attacker, weapon, target) };
+		Rules5e::AttackResult result = RollToHit(&attacker, target, source);
 		if (result == Rules5e::AttackResult::Miss) return { result, 0 };
 
 		int sides = weapon.hasLauncher ? weapon.launcherDiceSides : header.DiceSides;
@@ -329,6 +356,31 @@ namespace Combat5e {
 		return { result, damage };
 	}
 
+	// 0 without one
+	static int CastingModifier(const Actor* caster)
+	{
+		int ability = caster ? GetCastingAbility(*caster) : 0;
+		if (ability < 1 || ability > 6) {
+			Log(COMBAT, "5e", "warn actor={} reason=no-casting-ability", caster ? caster->GetGlobalID() : 0);
+			return 0;
+		}
+		return Rules5e::AbilityModifier(Stat(*caster, abilityStats[ability - 1]));
+	}
+
+	Rules5e::AttackResult RollSpellAttack(const Actor* caster, const Actor& target, const ResRef& spell, bool melee, int fixedBonus)
+	{
+		AttackSource source { "spell", spell, 0, 0, 0, 0, !melee, melee };
+		if (caster && !melee) source.within5Feet = WithinPersonalRange(caster, &target, 5);
+		if (fixedBonus) {
+			source.item = fixedBonus;
+		} else {
+			source.ability = CastingModifier(caster);
+			source.proficiency = caster ? ProficiencyBonus(*caster) : 0;
+		}
+		if (caster) source.other = OtherAttackBonus(*caster);
+		return RollToHit(caster, target, source);
+	}
+
 	int EffectDC(const Actor& actor, const Effect* fx)
 	{
 		int fixed = fx ? static_cast<int>(fx->SavingThrowBonus) : 0;
@@ -338,15 +390,17 @@ namespace Combat5e {
 		}
 
 		const Actor* caster = fx ? core->GetGame()->GetActorByGlobalID(fx->CasterID) : nullptr;
-		int ability = caster ? GetCastingAbility(*caster) : 0;
-		if (ability < 1 || ability > 6) {
-			Log(COMBAT, "5e", "warn actor={} reason=no-casting-ability", caster ? caster->GetGlobalID() : 0);
-			return Rules5e::SaveDC(caster ? ProficiencyBonus(*caster) : 0, 0);
-		}
-		return Rules5e::SaveDC(ProficiencyBonus(*caster), Rules5e::AbilityModifier(Stat(*caster, abilityStats[ability - 1])));
+		return Rules5e::SaveDC(caster ? ProficiencyBonus(*caster) : 0, CastingModifier(caster));
 	}
 
-	bool RollSave(const Actor& actor, unsigned int type, const SaveDice& dice, int dc, bool display)
+	bool ResistsMagic(const Actor& actor, const Effect* fx)
+	{
+		if (!fx || Stat(actor, IE_RESISTMAGIC) <= 0) return false;
+		constexpr ieDword spell = 2;
+		return fx->SourceType == spell || fx->Resistance == FX_CAN_RESIST_CAN_DISPEL;
+	}
+
+	bool RollSave(const Actor& actor, unsigned int type, const SaveDice& dice, int dc, bool display, bool advantage)
 	{
 		assert(type < SaveCount);
 		unsigned int index = saves[type].ability;
@@ -360,6 +414,7 @@ namespace Combat5e {
 		int exhaustion = -Rules5e::ExhaustionPenalty(ExhaustionLevel(actor));
 
 		Rules5e::SaveModifiers modifiers = Rules5e::ConditionSaveModifiers(GetConditions(actor), static_cast<int>(index));
+		modifiers.advantage |= advantage;
 		D20Roll roll = ChooseD20(dice.first, dice.second, modifiers.advantage, modifiers.disadvantage);
 		Rules5e::SaveOutcome outcome = Rules5e::ResolveSave(roll.result, ability + proficiency + other + exhaustion, dc);
 		if (modifiers.autoFailure) outcome.success = false;
@@ -374,6 +429,54 @@ namespace Combat5e {
 			displaymsg->DisplayStringName(std::move(message), GUIColors::WHITE, &actor);
 		}
 		return outcome.success;
+	}
+
+	// 4 bits per type in CRE V9.0 bytes that the original games leave empty
+	static const struct {
+		int type;
+		unsigned int stat;
+		unsigned int shift;
+		const char16_t* name;
+	} newDamageTypes[] = {
+		{ 0x400, 108, 4, u"thunder" }, // magic cold in IE, but nothing in IWD uses it
+		{ 0x1000, 107, 0, u"necrotic" },
+		{ 0x2000, 107, 4, u"radiant" },
+		{ 0x4000, 108, 0, u"psychic" }
+	};
+
+	bool IsNewDamageType(int damageType)
+	{
+		return std::any_of(std::begin(newDamageTypes), std::end(newDamageTypes), [damageType](const auto& entry) { return entry.type == damageType; });
+	}
+
+	String DamageTypeName(int damageType)
+	{
+		for (const auto& entry : newDamageTypes) {
+			if (entry.type == damageType) return entry.name;
+		}
+		return String();
+	}
+
+	int GetResistance(const Actor& actor, int damageType)
+	{
+		for (const auto& entry : newDamageTypes) {
+			if (entry.type == damageType) return Rules5e::ResistanceFromCode((Stat(actor, entry.stat) >> entry.shift) & 0xf);
+		}
+		return Rules5e::Normal;
+	}
+
+	void AddResistance(Actor& actor, int damageType, int resistance)
+	{
+		if (!Rules5e::IsResistance(resistance) || !IsNewDamageType(damageType)) {
+			Log(COMBAT, "5e", "warn actor={} reason=bad-resistance type={} value={}", actor.GetGlobalID(), damageType, resistance);
+			return;
+		}
+		for (const auto& entry : newDamageTypes) {
+			if (entry.type != damageType) continue;
+			unsigned int code = Rules5e::ResistanceToCode(Rules5e::CombineResistances(GetResistance(actor, damageType), resistance));
+			ieDword others = actor.GetStat(entry.stat) & ~(0xfu << entry.shift);
+			actor.SetStat(entry.stat, others | code << entry.shift, 0);
+		}
 	}
 
 	bool IsResistanceStat(unsigned int stat)

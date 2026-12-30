@@ -31,6 +31,7 @@
 #include "Map.h"
 #include "Rules5e.h"
 #include "Spell.h"
+#include "Spells5e.h"
 
 #include "GUI/GameControl.h"
 #include "GameScript/GSUtils.h"
@@ -438,6 +439,7 @@ namespace Combat5e {
 		actor.locals[VAR_LONG_REST] = Now();
 		actor.locals[VAR_DAYS_AWAKE] = 0;
 		ChangeExhaustion(actor, -1, nullptr);
+		RemoveTemporaryHP(actor);
 	}
 
 	void SkipTime(Actor& actor, ieDword ticks)
@@ -460,7 +462,7 @@ namespace Combat5e {
 		return 0;
 	}
 
-	static void RemoveSpell(Actor& actor, const ResRef& spell, ieWord caster)
+	void RemoveSpell(Actor& actor, const ResRef& spell, ieWord caster)
 	{
 		auto iter = actor.fxqueue.GetFirstEffect();
 		while (Effect* fx = actor.fxqueue.GetNextEffect(iter)) {
@@ -475,7 +477,7 @@ namespace Combat5e {
 		while (Effect* fx = actor.fxqueue.GetNextEffect(iter)) {
 			if (fx->Opcode != opcode || !IsActive(*fx)) continue;
 			SaveDice dice { core->Roll(1, 20, 0), core->Roll(1, 20, 0) };
-			bool success = RollSave(actor, SaveType(*fx), dice, static_cast<int>(fx->Parameter1), true);
+			bool success = RollSave(actor, SaveType(*fx), dice, static_cast<int>(fx->Parameter1), true, ResistsMagic(actor, fx));
 			Log(COMBAT, "5e", "repeat actor={} spell={} caster={} time={} result={}",
 			    actor.GetGlobalID(), fx->SourceRef, fx->unknown2, Now(), success ? "success" : "fail");
 			if (!success) continue;

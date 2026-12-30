@@ -27,6 +27,9 @@
 #include "Conditions5e.h"
 #include "Rules5e.h"
 
+#include "Resource.h"
+#include "Strings/String.h"
+
 namespace GemRB {
 
 class Actor;
@@ -44,6 +47,9 @@ namespace Combat5e {
 	int ProficiencyBonus(const Actor& actor);
 	Attack RollAttack(const Actor& attacker, const WeaponInfo& weapon, const Actor& target);
 
+	// caster: null for traps; a fixed bonus replaces ability and proficiency
+	GEM_EXPORT Rules5e::AttackResult RollSpellAttack(const Actor* caster, const Actor& target, const ResRef& spell, bool melee, int fixedBonus);
+
 	// how much the best worn armor or armor spell adds to natural armor class and dexterity
 	int ArmorBonus(const Actor& actor);
 
@@ -54,7 +60,16 @@ namespace Combat5e {
 		int second; // for advantage and disadvantage
 	};
 	GEM_EXPORT int EffectDC(const Actor& actor, const Effect* fx);
-	bool RollSave(const Actor& actor, unsigned int ability, const SaveDice& dice, int dc, bool display);
+	bool RollSave(const Actor& actor, unsigned int ability, const SaveDice& dice, int dc, bool display, bool advantage = false);
+	// advantage on saves against magic
+	bool ResistsMagic(const Actor& actor, const Effect* fx);
+
+	// thunder, necrotic, radiant and psychic: IE has neither names nor resistances for them
+	GEM_EXPORT bool IsNewDamageType(int damageType);
+	String DamageTypeName(int damageType);
+	int GetResistance(const Actor& actor, int damageType);
+	// a source of resistance, only until the next refresh of the stats
+	GEM_EXPORT void AddResistance(Actor& actor, int damageType, int resistance);
 
 	bool IsResistanceStat(unsigned int stat);
 	int CombineResistances(int current, int added);

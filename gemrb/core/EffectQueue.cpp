@@ -725,6 +725,10 @@ int EffectQueue::AddEffect(Effect* fx, Scriptable* self, Actor* pretarget, const
 //or expired
 int EffectQueue::AddAllEffects(Actor* target, const Point& destination)
 {
+	// IWD5E: the caster may have lost concentration on the way
+	if (!Combat5e::PrepareEffects(*this)) return FX_NOT_APPLIED;
+	bool critical = false; // IWD5E: of a spell attack
+
 	int res = FX_NOT_APPLIED;
 	// pre-roll dice for fx needing them and stow them in the effect
 	ieDword randomValue = core->Roll(1, 100, -1);
@@ -738,7 +742,10 @@ int EffectQueue::AddAllEffects(Actor* target, const Point& destination)
 		//if applyeffect returns true, we stop adding the future effects
 		//this is to simulate iwd2's on the fly spell resistance
 
-		int tmp = AddEffect(new Effect(fx), Owner, target, destination);
+		Effect* added = new Effect(fx);
+		if (critical) Combat5e::DoubleDamageDice(*added); // IWD5E
+		int tmp = AddEffect(added, Owner, target, destination);
+		if (Combat5e::Enabled() && Combat5e::TakeSpellCritical()) critical = true; // IWD5E
 		//lets try without Owner, any crash?
 		//If yes, then try to fix the individual effect
 		//If you use target for Owner here, the wand in chateau irenicus will work
@@ -753,6 +760,24 @@ int EffectQueue::AddAllEffects(Actor* target, const Point& destination)
 		}
 	}
 	return res;
+}
+
+// IWD5E
+void EffectQueue::RollDice()
+{
+	static EffectRef fx_spell_attack_ref = { "5e:SpellAttack", -1 };
+	// every target has its own attack roll, and a critical hit needs the dice
+	if (HasEffect(fx_spell_attack_ref)) return;
+	const auto& Opcodes = Globals::Get().Opcodes;
+	for (auto& fx : effects) {
+		if (fx.Opcode >= Globals::MAX_EFFECTS || !(Opcodes[fx.Opcode].Flags & EFFECT_DICED)) continue;
+		if (!fx.DiceThrown || !fx.DiceSides) continue;
+		// as in CheckLevel
+		if (fx.IsVariable) fx.DiceThrown += fx.CasterLevel;
+		fx.Parameter1 = core->Roll(fx.DiceThrown, fx.DiceSides, static_cast<int>(fx.Parameter1));
+		fx.DiceThrown = 0;
+		fx.DiceSides = 0;
+	}
 }
 
 //resisted effect based on level
@@ -1019,6 +1044,9 @@ static int check_type(Actor* actor, const Effect& fx)
 
 static inline int CheckMagicResistance(const Actor* actor, const Effect* fx, const Actor* caster)
 {
+	// IWD5E: advantage on the saving throw instead
+	if (Combat5e::Enabled()) return -1;
+
 	const auto& globals = Globals::Get();
 	//don't resist self
 	bool selective_mr = core->HasFeature(GFFlags::SELECTIVE_MAGIC_RES);

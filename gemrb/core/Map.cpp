@@ -752,6 +752,7 @@ void Map::UpdateScripts()
 		// IWD5E: also for the helpless ones, they may have a save at the end of the round
 		if (Combat5e::Enabled()) {
 			Combat5e::UpdateConditions(*actor);
+			Combat5e::UpdateConcentration(*actor);
 			Combat5e::UpdateRound(*actor);
 		}
 

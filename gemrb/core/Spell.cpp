@@ -24,6 +24,7 @@
 
 #include "ie_stats.h"
 
+#include "Combat5e.h" // IWD5E
 #include "Game.h"
 #include "Interface.h"
 #include "Projectile.h"
@@ -207,6 +208,7 @@ EffectQueue Spell::GetEffectBlock(Scriptable* self, const Point& pos, int block_
 	}
 	EffectQueue fxqueue;
 	EffectQueue selfqueue;
+	if (block_index >= 0) Combat5e::Concentrate(self, *this, ext_headers[block_index]); // IWD5E
 
 	for (size_t i = 0; i < count; ++i) {
 		Effect& fx = features->at(i);
@@ -228,6 +230,8 @@ EffectQueue Spell::GetEffectBlock(Scriptable* self, const Point& pos, int block_
 		fx.InventorySlot = 0xffff;
 		//the hostile flag is used to determine if this was an attack
 		fx.SourceFlags = Flags;
+		// IWD5E: effects of the casting itself come before the concentration
+		if (block_index < 0 && Combat5e::Enabled()) fx.SourceFlags &= ~(1 << 28);
 		//pst spells contain a friendly flag in the spell header
 		// while iwd spells never set this bit
 		if (fx.Opcode == tables.damageOpcode && !pstFriendly) {

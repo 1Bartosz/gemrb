@@ -21,6 +21,7 @@
 #include "Rules5e.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace GemRB {
 
@@ -158,6 +159,19 @@ namespace Rules5e {
 		return vulnerable ? Vulnerable : Normal;
 	}
 
+	static constexpr int resistanceCodes[] = { Normal, Resistant, Immune, Vulnerable, Mixed };
+
+	int ResistanceFromCode(unsigned int code)
+	{
+		return code < std::size(resistanceCodes) ? resistanceCodes[code] : Normal;
+	}
+
+	unsigned int ResistanceToCode(int value)
+	{
+		const auto* found = std::find(std::begin(resistanceCodes), std::end(resistanceCodes), value);
+		return found == std::end(resistanceCodes) ? 0 : static_cast<unsigned int>(found - std::begin(resistanceCodes));
+	}
+
 	int ApplyResistance(int damage, int resistance)
 	{
 		switch (resistance) {
@@ -188,6 +202,22 @@ namespace Rules5e {
 	int DamageTotal(int dice, int bonus)
 	{
 		return std::max(dice + bonus, 0);
+	}
+
+	int ConcentrationDC(int damage)
+	{
+		return std::min(std::max(damage / 2, 10), 30);
+	}
+
+	AbsorbedDamage AbsorbDamage(int temporary, int damage)
+	{
+		int absorbed = std::max(std::min(temporary, damage), 0);
+		return { temporary - absorbed, damage - absorbed };
+	}
+
+	bool ReplacesTemporaryHP(int current, int added)
+	{
+		return added > current;
 	}
 
 	bool HitFrameReached(unsigned int previous, unsigned int current, unsigned int hitFrame)

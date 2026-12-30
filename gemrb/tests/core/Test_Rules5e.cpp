@@ -120,6 +120,17 @@ static Fields EvaluateDefense(const std::string& function, const Fields& input)
 		int level = number("level");
 		return { { "penalty", to_string(Rules5e::ExhaustionPenalty(level)) },
 			 { "scale", to_string(Rules5e::ExhaustedWalkScale(number("scale"), level)) } };
+	} else if (function == "concentration-dc") {
+		return { { "dc", to_string(Rules5e::ConcentrationDC(number("damage"))) } };
+	} else if (function == "temporary-hp") {
+		auto outcome = Rules5e::AbsorbDamage(number("points"), number("damage"));
+		return { { "left", to_string(outcome.temporary) }, { "damage", to_string(outcome.damage) } };
+	} else if (function == "temporary-hp-new") {
+		return { { "replaced", to_string(int(Rules5e::ReplacesTemporaryHP(number("current"), number("added")))) } };
+	} else if (function == "resistance-code") {
+		int value = Rules5e::ResistanceFromCode(number("code"));
+		EXPECT_EQ(Rules5e::ResistanceToCode(value), static_cast<unsigned int>(number("code")));
+		return { { "resist", to_string(value) } };
 	} else if (function == "initiative") {
 		return { { "delay", to_string(Rules5e::InitiativeDelay(number("first"), number("second"), number("bonus"), number("advantage"), number("disadvantage"))) } };
 	} else if (function == "attack-offset") {

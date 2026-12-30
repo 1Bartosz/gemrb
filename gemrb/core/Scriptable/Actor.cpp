@@ -3262,7 +3262,7 @@ bool Actor::GetSavingThrow(ieDword type, int modifier, const Effect* fx)
 		bool display = lastSave.prevType != type;
 		lastSave.prevType = type;
 		Combat5e::SaveDice dice { lastSave.savingThrow[type], lastSave.secondThrow[type] };
-		return Combat5e::RollSave(*this, type, dice, Combat5e::EffectDC(*this, fx), display);
+		return Combat5e::RollSave(*this, type, dice, Combat5e::EffectDC(*this, fx), display, Combat5e::ResistsMagic(*this, fx));
 	}
 
 	assert(type < savingThrows.size());
@@ -4404,6 +4404,7 @@ int Actor::Damage(int damage, int damagetype, Scriptable* hitter, int modtype, i
 	if (!(specialFlags & DamageFlags::NoFeedback)) {
 		DisplayCombatFeedback(damage, resisted, damagetype, hitter);
 	}
+	damage = Combat5e::TakeDamage(*this, damage, hitter); // IWD5E: temporary hit points and concentration
 
 	if (damage > 0) {
 		// instant chunky death if the actor is petrified or frozen
@@ -4544,6 +4545,8 @@ int Actor::Damage(int damage, int damagetype, Scriptable* hitter, int modtype, i
 
 	if (damagetype & DAMAGE_FIRE) {
 		PlayDamageAnimation(DL_FIRE + damagelevel);
+	} else if (Combat5e::Enabled() && Combat5e::IsNewDamageType(damagetype)) { // IWD5E: has no animation of its own
+		PlayDamageAnimation(DL_DISINTEGRATE + damagelevel);
 	} else if (!third && damagetype & DAMAGE_MAGICFIRE) {
 		PlayDamageAnimation(DL_FIRE + damagelevel);
 	} else if (damagetype & DAMAGE_COLD) {
@@ -4592,6 +4595,8 @@ void Actor::DisplayCombatFeedback(unsigned int damage, int resisted, int damaget
 		if (it != core->DamageInfoMap.end()) {
 			type_name = core->GetString(it->second.strref, STRING_FLAGS::NONE);
 		}
+		// IWD5E: the game has no names for these
+		if (Combat5e::Enabled() && Combat5e::IsNewDamageType(damagetype)) type_name = Combat5e::DamageTypeName(damagetype);
 		detailed = true;
 	}
 
@@ -5616,6 +5621,7 @@ void Actor::Die(Scriptable* killer, bool grantXP)
 	if (InternalFlags & IF_REALLYDIED) {
 		return; //can die only once
 	}
+	Combat5e::EndConcentration(*this, "dead"); // IWD5E
 
 	//Can't simply set Selected to false, game has its own little list
 	Game* game = core->GetGame();
@@ -7830,6 +7836,13 @@ void Actor::ModifyDamage(Scriptable* hitter, int& damage, int& resisted, int dam
 // check damage type immunity / resistance / susceptibility
 int Actor::HandleDamageTypeMods(int dmgType, Actor* attacker, int& damage, ieDword weaponEnchantment) const
 {
+	// IWD5E: damage types without a stat of their own
+	if (Combat5e::Enabled() && Combat5e::IsNewDamageType(dmgType)) {
+		int before = damage;
+		damage = Combat5e::ApplyResistance(*this, dmgType, damage, Combat5e::GetResistance(*this, dmgType));
+		return damage > 0 ? before - damage : DR_IMMUNE;
+	}
+
 	std::multimap<ieDword, DamageInfoStruct>::iterator it;
 	it = core->DamageInfoMap.find(dmgType);
 	if (it == core->DamageInfoMap.end()) {

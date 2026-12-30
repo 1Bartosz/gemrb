@@ -24,6 +24,7 @@
 
 #include "AnimationFactory.h"
 #include "Debug.h"
+#include "Combat5e.h" // IWD5E
 #include "DisplayMessage.h"
 #include "Game.h"
 #include "GameData.h"
@@ -1057,6 +1058,8 @@ void Projectile::LineTarget(Path::const_iterator beg, Path::const_iterator end)
 		return;
 	}
 
+	if (Combat5e::Enabled()) effects.RollDice(); // IWD5E: once for the whole line
+
 	Actor* original = area->GetActorByGlobalID(Caster);
 	int targetFlags = CalculateTargetFlag();
 	uint32_t time = core->GetGame()->GameTime;
@@ -1230,6 +1233,12 @@ void Projectile::SecondaryTarget()
 	std::vector<Actor*> actors = area->GetAllActorsInRadius(Pos, CalculateTargetFlag(), radius);
 	bool first = true;
 	uint32_t time = core->GetGame()->GameTime;
+	// IWD5E: one roll for everybody in the area, the next explosion gets a new one
+	EffectQueue unrolled;
+	if (Combat5e::Enabled()) {
+		unrolled = effects;
+		effects.RollDice();
+	}
 	for (const Actor* actor : actors) {
 		ieDword targetID = actor->GetGlobalID();
 
@@ -1309,6 +1318,8 @@ void Projectile::SecondaryTarget()
 			}
 		}
 	}
+
+	if (Combat5e::Enabled()) effects = std::move(unrolled); // IWD5E
 
 	//In case of utter failure, apply a spell of the same name on the caster
 	//this feature is used by SCHARGE, PRTL_OP and PRTL_CL in the HoW pack

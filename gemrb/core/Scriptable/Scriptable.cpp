@@ -1367,6 +1367,7 @@ int Scriptable::SpellCast(bool instant, Scriptable* target, int level)
 
 	// this is a guess which seems approximately right so far (same as in the bg2 manual, except that it may be a combat round instead)
 	int duration = (casting_time * core->Time.round_size) / 10;
+	if (actor && !instant) Combat5e::StartCasting(*actor, *spl); // IWD5E
 	// IWD5E: the moment comes from initiative, spells have no speed
 	if (actor && Combat5e::Enabled()) {
 		duration = instant ? 0 : Combat5e::CastingDelay(*actor, SpellResRef);
